@@ -1,0 +1,31 @@
+{
+  "name": "Halkbank ASP.NET Core - Grup 7 (.NET 10)",
+  "image": "mcr.microsoft.com/devcontainers/dotnet:2-10.0",
+
+  // NuGet paket önbelleği: container yeniden oluşturulsa da paketler tekrar indirilmez.
+  "mounts": [
+    "source=halkbank-group7-nuget,target=/home/vscode/.nuget,type=volume"
+  ],
+
+  "containerEnv": {
+    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+    "DOTNET_NOLOGO": "1"
+  },
+
+  // Named volume root sahipliğinde oluşabilir; vscode kullanıcısına devret.
+  "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.nuget",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit",
+        "ms-dotnettools.csharp",
+        "ms-dotnettools.vscode-dotnet-runtime",
+        "humao.rest-client"
+      ],
+      "settings": {
+        "files.exclude": { "**/bin": true, "**/obj": true }
+      }
+    }
+  }
+}
