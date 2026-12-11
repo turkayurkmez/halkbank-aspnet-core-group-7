@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ECommerce.Api;
 using ECommerce.Api.Middlewares;
+using ECommerce.Api.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,8 +10,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 //IoC: Injection Container: Instance'i alınan nesneleri saklayan bir dictionary türü.
 builder.Services.AddScoped<DemoScopedService>();
+
+//git appsettings dosyasından ShopSettings section'unu oku ve ShopSettingsOption instance'ına dönüştür.
+builder.Services.Configure<ShopSettingsOption>(builder.Configuration.GetSection(ShopSettingsOption.ShopSettings));
+
 var app = builder.Build();
 
+
+app.Logger.LogInformation("Aktif para birimi: {curr} ",app.Configuration["ShopSettings:Currency"] );
 
 //kimlik doğrulama
 //hata yakalama
@@ -31,7 +38,6 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<LoggingMiddleware>();
 //timing middleware
 app.UseMiddleware<RequestTimingMiddleware>();
-
 
 app.MapGet("/ping", () => Results.Ok(new { message = "Uygulama çalışıyor...Burası 3. nokta " }));
 
