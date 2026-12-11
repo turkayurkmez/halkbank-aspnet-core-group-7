@@ -7,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 //builder nesnesinin amacı, request, response vs gibi bileşenleri konfigüre edip bir httpcontext nesnesi oluşturmak.
 
 builder.Services.AddControllers();
+//IoC: Injection Container: Instance'i alınan nesneleri saklayan bir dictionary türü.
 builder.Services.AddScoped<DemoScopedService>();
 var app = builder.Build();
 
