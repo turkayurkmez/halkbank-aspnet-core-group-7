@@ -1,12 +1,13 @@
 using System.Diagnostics;
+using ECommerce.Api;
+using ECommerce.Api.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
 
 //builder nesnesinin amacı, request, response vs gibi bileşenleri konfigüre edip bir httpcontext nesnesi oluşturmak.
 
 builder.Services.AddControllers();
-
-
+builder.Services.AddScoped<DemoScopedService>();
 var app = builder.Build();
 
 
@@ -18,25 +19,17 @@ var app = builder.Build();
 //İstek -> Logging -> Kronometre -> /ping
 //Yanıt <-         <-            <-
 //Logging middleware
-app.Use(async (context, next) =>
-{
-    app.Logger.LogInformation("1. Http isteği, loglama işlemine geldi.");
-    await next(context);
-    app.Logger.LogInformation("5. Response oluştu: {Method} {Path} -> {StatusCode} döndürdü",
-                            context.Request.Method, context.Request.Path, context.Response.StatusCode);
-});
+// app.Use(async (context, next) =>
+// {
+//     app.Logger.LogInformation("1. Http isteği, loglama işlemine geldi.");
+//     await next(context);
+//     app.Logger.LogInformation("5. Response oluştu: {Method} {Path} -> {StatusCode} döndürdü",
+//                             context.Request.Method, context.Request.Path, context.Response.StatusCode);
+// });
 
+app.UseMiddleware<LoggingMiddleware>();
 //timing middleware
-app.Use(async (context, next) =>
-{
-    app.Logger.LogInformation("2. Kronometre başlatılıyor.");
-    var stopWatch = Stopwatch.StartNew();
-    await next(context);
-    stopWatch.Stop();
-
-    app.Logger.LogInformation("4. Response {miliseconds} ms'de oluştu:",
-                            stopWatch.ElapsedMilliseconds);
-});
+app.UseMiddleware<RequestTimingMiddleware>();
 
 app.MapGet("/ping", () => Results.Ok(new { message = "Uygulama çalışıyor...Burası 3. nokta " }));
 
