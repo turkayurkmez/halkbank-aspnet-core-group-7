@@ -27,10 +27,11 @@ var app = builder.Build();
 //     app.Logger.LogInformation("5. Response oluştu: {Method} {Path} -> {StatusCode} döndürdü",
 //                             context.Request.Method, context.Request.Path, context.Response.StatusCode);
 // });
-
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<LoggingMiddleware>();
 //timing middleware
 app.UseMiddleware<RequestTimingMiddleware>();
+
 
 app.MapGet("/ping", () => Results.Ok(new { message = "Uygulama çalışıyor...Burası 3. nokta " }));
 
