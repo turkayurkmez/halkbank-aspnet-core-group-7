@@ -7,13 +7,19 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 
 | Yol | Açıklama |
 | --- | --- |
-| `ECommerce.slnx` | Solution dosyası |
-| `ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`) |
+| `ECommerce/ECommerce.slnx` | Solution dosyası |
+| `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`) – controller'lar, middleware'ler, options |
+| `ECommerce/ECommerce.Application/` | Uygulama katmanı – iş mantığı servisleri (`ProductService`) |
+| `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`) |
+| `Demo.Solid/SolidDemo/` | SOLID prensiplerini anlatan konsol demosu (`SRP.cs`, `OCP.cs`) |
+
+Katman bağımlılıkları: `Api → Application → Domain`.
 
 ## Çalıştırma
 
 ```bash
-dotnet run --project ECommerce.Api
+dotnet run --project ECommerce/ECommerce.Api
+dotnet run --project Demo.Solid/SolidDemo
 ```
 
 ---
@@ -51,3 +57,19 @@ dotnet run --project ECommerce.Api
   - Controller'da `IOptions<ShopSettingsOption>` ile okunur; `GET /api/shop/info` ayarları döner.
   - Ortama göre override: `appsettings.Development.json` (EUR), `appsettings.Production.json` (USD), temel dosya (TRY); `launchSettings.json` ile ortam seçilir. Değerlere `app.Configuration["ShopSettings:Currency"]` ile de erişilebilir.
 - Güncel pipeline: `ExceptionHandling → Logging → RequestTiming → endpoint`.
+
+### 2026-12-14
+
+**Konu: SOLID – Single Responsibility (SRP) ve Open/Closed (OCP) Prensipleri, Katmanlı Yapı**
+
+SOLID prensipleri, gelecekte olası değişikliklerin minimum çabayla ve sistemi en az etkileyecek biçimde yapılmasını sağlar.
+
+- **Proje yapısı:** `ECommerce.Api` ve `ECommerce.slnx`, `ECommerce/` klasörü altına taşındı; `Demo.Solid/SolidDemo` konsol projesi eklendi. Solution'a `ECommerce.Application` ve `ECommerce.Domain` projeleri eklendi (`Api → Application → Domain`).
+- **SRP – Single Responsibility Principle** (`SRP.cs`): Bir sınıfın değişmesi için tek bir sebep olmalı.
+  - *Önce:* `CreateProductScreenBefore` ekran işi yanında DB bağlantısı, SMTP/e-posta gönderimi de yapıyordu (birden çok değişim sebebi).
+  - *Sonra:* DB işi `DbHelper`, e-posta işi `EmailSender` sınıfına taşındı; `CreateProductScreenAfter` yalnızca kullanıcı girdisini alıp sonucu göstermekten sorumlu.
+  - Projeye uygulaması: `ProductsController` yalnızca HTTP isteğini yakalayıp response döndürür; ürün verisi `ECommerce.Application/Services/ProductService`, model `ECommerce.Domain/Entities/Product` (Id, Name, Sku, Price, Stock, CategoryId) içinde. (Not: controller'da `new ProductService()` hâlâ doğrudan oluşturuluyor; DI ile enjekte edilmesi sonraki adım.)
+  - `GET /api/products` örnek ürün listesini döner; `POST` henüz boş iskelet.
+- **OCP – Open/Closed Principle** (`OCP.cs`): Sınıflar gelişime açık, değişime kapalı olmalı.
+  - *Önce:* `OrderManagerBefore.GetDiscountedPrice`, `CardType` enum'u üzerinde `switch` ile indirim hesaplar; yeni kart tipi için metot değiştirilmek zorundadır.
+  - *Sonra:* `CardTypeAfter` soyut sınıfı ve `Standard` (%5), `Silver` (%10), `Gold` (%15), `Premium` (%20) türevleri; `OrderManagerAfter` hesaplamayı polimorfik olarak `Card.GetDiscountedPrice(price)` ile delege eder. Yeni kart tipi, mevcut kod değişmeden yeni bir sınıf eklenerek sağlanır (`Program.cs` içinde `Premium` ile gösterildi).
