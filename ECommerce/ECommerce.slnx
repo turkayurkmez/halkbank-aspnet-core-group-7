@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="../Demo.Solid/SolidDemo/SolidDemo.csproj" />
   <Project Path="ECommerce.Api/ECommerce.Api.csproj" />
+  <Project Path="ECommerce.Application/ECommerce.Application.csproj" />
+  <Project Path="ECommerce.Domain/ECommerce.Domain.csproj" />
 </Solution>
