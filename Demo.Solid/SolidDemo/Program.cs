@@ -1,9 +1,30 @@
-﻿Console.WriteLine("Hello, World!");
+﻿using SolidDemo;
+
+Console.WriteLine("Hello, World!");
 /*
    SOLID prensipleri, gelecekte yapılması olası değişiklikleri minimum çabayla ve sistemi en az etkileyecek biçimde yapılmasını sağlar.
 
    Single Responsibility Principle: Her nesnenin sadece bir sorumluluğu vardır. Yani bir sınıfta değişiklik yapabilmeniz için 
    sadece bir sebebiniz olmalı.
-   
+
+   Open/Closed Principle:Yeni bir özellik için, bir nesne gelişime AÇIK değişime KAPALI olmalıdır. 
+
+
+
+
 
 */
+
+OrderManagerBefore before = new OrderManagerBefore
+{
+     Customer = new Customer{ Card = CardType.Gold}
+};
+
+System.Console.WriteLine(before.GetDiscountedPrice(1000));
+
+OrderManagerAfter after = new OrderManagerAfter
+{
+     Customer = new CustomerAfter{ Card = new Premium()}
+};
+
+System.Console.WriteLine(after.GetDiscountedPrice(1000));
