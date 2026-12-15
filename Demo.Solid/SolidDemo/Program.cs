@@ -13,7 +13,8 @@ Console.WriteLine("Hello, World!");
    Başka bir deyişle miras alan (derived) miras veren sınıfın (base) davranışını değiştirmemeli. Yani miras alabilmen için bu prensibe uymalısın.
 
 
-
+  Interface Segregation Principle: Bir sınıf, bir interface'i implemente ediyorsa; o interface'den gelen tüm üyeleri çalıştırmak zorundadır.
+   Eğer çalıştırmayacağı fonksiyon varsa; o fonksiyonlar başka interface'e ayrılmalıdır
 
 
 
