@@ -9,9 +9,10 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | --- | --- |
 | `ECommerce/ECommerce.slnx` | Solution dosyası |
 | `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`) – controller'lar, middleware'ler, options |
-| `ECommerce/ECommerce.Application/` | Uygulama katmanı – iş mantığı servisleri (`ProductService`) |
+| `ECommerce/ECommerce.Application/` | Uygulama katmanı – servisler (`ProductService`, `NotificationService`), bildirim kanalları (`Notifications/`), repository sözleşmeleri (`Contracts/`) |
 | `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`) |
-| `Demo.Solid/SolidDemo/` | SOLID prensiplerini anlatan konsol demosu (`SRP.cs`, `OCP.cs`) |
+| `Demo.Solid/SolidDemo/` | SOLID prensiplerini anlatan konsol demosu (`SRP.cs`, `OCP.cs`, `LSP.cs`, `ISP.cs`) |
+| `Demo.LifeTime.MVC/` | DI yaşam sürelerini (Singleton / Scoped / Transient) gösteren ASP.NET Core MVC demosu |
 
 Katman bağımlılıkları: `Api → Application → Domain`.
 
@@ -73,3 +74,31 @@ SOLID prensipleri, gelecekte olası değişikliklerin minimum çabayla ve sistem
 - **OCP – Open/Closed Principle** (`OCP.cs`): Sınıflar gelişime açık, değişime kapalı olmalı.
   - *Önce:* `OrderManagerBefore.GetDiscountedPrice`, `CardType` enum'u üzerinde `switch` ile indirim hesaplar; yeni kart tipi için metot değiştirilmek zorundadır.
   - *Sonra:* `CardTypeAfter` soyut sınıfı ve `Standard` (%5), `Silver` (%10), `Gold` (%15), `Premium` (%20) türevleri; `OrderManagerAfter` hesaplamayı polimorfik olarak `Card.GetDiscountedPrice(price)` ile delege eder. Yeni kart tipi, mevcut kod değişmeden yeni bir sınıf eklenerek sağlanır (`Program.cs` içinde `Premium` ile gösterildi).
+
+### 2026-12-15
+
+**Konu: LSP, ISP, DIP, Notification sistemi ve DI yaşam süreleri**
+
+- **Demo.Solid – LSP** (`LSP.cs`): `Square : Rectangle` mirası, `Width`/`Height` setter'larını ezerek taban sınıfın davranışını bozduğu için kaldırıldı (kod yorum satırı olarak bırakıldı). Çözüm: ortak `IArea` arayüzü; `Rectangle` ve `Square` bu arayüzü bağımsız uygular, `Geometry.GetShape` `IArea` döndürür.
+- **Demo.Solid – ISP** (`ISP.cs`): `IMath` (`Sum`, `Multiply`) ve `IComplexMath` (`Pow`, `SqrRoot`) ayrıldı; `SimpleMath` yalnızca kullanabildiği arayüzü uygular.
+- **Demo.LifeTime.MVC:** `Singleton`, `Scoped`, `Transient` yaşam sürelerini aynı sayfada kıyaslayan MVC projesi. `HomeController` ve `GuidService` bağımlılıklarını arayüzler (`ISingleton`, `IScoped`, `ITransient`) üzerinden constructor ile alır. Solution'a eklendi.
+- **ECommerce – Notification sistemi:** `INotificationChannel` arayüzü ve `EmailChannel`, `SMSChannel`, `WhatsAppChannel` uygulamaları; `NotificationService` kayıtlı tüm kanalları `IEnumerable<INotificationChannel>` ile alıp sırayla çağırır. `POST /api/products` ürün eklenince bildirim gönderir.
+- **ECommerce – DI:** `ProductsController` artık `ProductService` ve `NotificationService`'i constructor'dan alır; `Program.cs`'te `AddScoped<ProductService>()` ve kanallar için `AddSingleton<INotificationChannel, ...>()` kayıtları var.
+- **ECommerce – Repository sözleşmeleri:** `IRepository<T>` (genel CRUD) ve `IProductRepository : IRepository<Product>` (kategoriye göre listeleme, arama) tanımlandı; henüz uygulaması yok.
+
+#### ECommerce içinde SOLID'e uygun olan kısımlar
+
+| Prensip | Nerede | Neden uygun |
+| --- | --- | --- |
+| **SRP** | `ProductsController`, `ProductService`, `Product` | Controller yalnızca HTTP isteği/yanıtı, servis ürün verisi, entity model sorumluluğunu taşır. |
+| **SRP** | `EmailChannel`, `SMSChannel`, `WhatsAppChannel`, `NotificationService` | Her kanal yalnızca kendi gönderim yolundan; servis yalnızca kanalları yönetmekten sorumlu. |
+| **OCP** | `NotificationService` + `INotificationChannel` | Yeni kanal (ör. Telegram) için yeni sınıf yazıp `Program.cs`'e kaydetmek yeterli; `NotificationService` ve controller değişmez. |
+| **LSP** | `INotificationChannel` uygulamaları | Üç kanal da `Name` ve `SendAsync` sözleşmesine uyar; `NotificationService` hangisi olduğunu bilmeden hepsini aynı biçimde kullanır. |
+| **ISP** | `IRepository<T>` / `IProductRepository` | Genel CRUD ile ürüne özgü sorgular ayrı arayüzlerde; `INotificationChannel` de küçük ve tek amaçlı. |
+| **DIP** | `NotificationService`, DI kayıtları | `NotificationService` somut kanallara değil `INotificationChannel` soyutlamasına bağlı; somut sınıflar `Program.cs`'te (composition root) bağlanır. |
+
+#### Henüz tam uymayan / sonraki adımlar
+
+- **DIP (kısmi):** `ProductsController` somut `ProductService` ve `NotificationService` sınıflarına bağlı; `IProductService` / `INotificationService` arayüzleri eklenmeli. `ProductService` de henüz `IProductRepository` kullanmıyor (veri sınıf içinde sabit liste).
+- **Repository:** `IRepository<T>.GetById()` parametresiz, `ListProductsAsync` adı genel `T` için ürüne özgü; `Create` endpoint'i ürünü henüz kaydetmiyor, yalnızca bildirim gönderiyor.
+- **ISP / LSP:** `IRepository<T>` içindeki `Update`/`Delete` salt-okunur senaryolarda zorunlu olur; gerekirse okuma/yazma ayrılabilir.
