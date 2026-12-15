@@ -6,7 +6,7 @@ namespace ECommerce.Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class ProductsController : ControllerBase
+    public class ProductsController(NotificationService notificationService) : ControllerBase
     {
         //Bu sınıfın sorumluluğu nedir?
         //Gelen http isteklerini (GET, POST, PUT, DELETE vs) yakalayıp, Response döndürmek.
@@ -21,6 +21,7 @@ namespace ECommerce.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> Create()
         {
+            await notificationService.SendNotification("satici@eshop.com","yeni ürün eklendi...");
             return Ok();
         }
     }

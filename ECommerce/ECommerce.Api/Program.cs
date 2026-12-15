@@ -2,6 +2,8 @@ using System.Diagnostics;
 using ECommerce.Api;
 using ECommerce.Api.Middlewares;
 using ECommerce.Api.Options;
+using ECommerce.Application.Notifications;
+using ECommerce.Application.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +15,12 @@ builder.Services.AddScoped<DemoScopedService>();
 
 //git appsettings dosyasından ShopSettings section'unu oku ve ShopSettingsOption instance'ına dönüştür.
 builder.Services.Configure<ShopSettingsOption>(builder.Configuration.GetSection(ShopSettingsOption.ShopSettings));
+
+builder.Services.AddSingleton<INotificationChannel, EmailChannel>();
+builder.Services.AddSingleton<INotificationChannel, SMSChannel>();
+builder.Services.AddSingleton<INotificationChannel, WhatsAppChannel>();
+builder.Services.AddScoped<NotificationService>();
+
 
 var app = builder.Build();
 
