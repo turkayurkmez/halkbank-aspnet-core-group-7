@@ -21,8 +21,10 @@ builder.Services.AddSingleton<INotificationChannel, SMSChannel>();
 builder.Services.AddSingleton<INotificationChannel, WhatsAppChannel>();
 
 builder.Services.AddScoped<NotificationService>();
-builder.Services.AddScoped<ProductService>();
-
+builder.Services.AddScoped<ProductService>(); 
+//Scoped: her http isteğinde yeni instance alsın. Ama o istek boyunca aynı instance'ı kullansın
+//Transient: Her nesneye ihtiyaç duyulduğunda yeni instance alsın.
+//Singleton: Bir kere instance alsın. Sürekli onu kullansın.
 
 var app = builder.Build();
 

@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="../Demo.LifeTime.MVC/Demo.LifeTime.MVC.csproj" />
   <Project Path="../Demo.Solid/SolidDemo/SolidDemo.csproj" />
   <Project Path="ECommerce.Api/ECommerce.Api.csproj" />
   <Project Path="ECommerce.Application/ECommerce.Application.csproj" />
