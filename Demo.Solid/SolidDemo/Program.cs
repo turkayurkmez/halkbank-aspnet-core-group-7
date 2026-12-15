@@ -16,6 +16,8 @@ Console.WriteLine("Hello, World!");
   Interface Segregation Principle: Bir sınıf, bir interface'i implemente ediyorsa; o interface'den gelen tüm üyeleri çalıştırmak zorundadır.
    Eğer çalıştırmayacağı fonksiyon varsa; o fonksiyonlar başka interface'e ayrılmalıdır
 
+   Dependency Inversion Principle:  Büyük sistem (mouse) küçük sisteme (pil) bağlı olmamalı. Bunun yerine küçük sistem büyük sisteme entegre edilmeli.
+
 
 
 */

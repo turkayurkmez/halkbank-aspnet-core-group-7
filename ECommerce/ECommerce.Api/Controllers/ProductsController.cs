@@ -1,4 +1,5 @@
 using ECommerce.Application.Services;
+using ECommerce.Domain.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,21 +7,23 @@ namespace ECommerce.Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class ProductsController(NotificationService notificationService) : ControllerBase
+    public class ProductsController(NotificationService notificationService, ProductService productService) : ControllerBase
     {
         //Bu sınıfın sorumluluğu nedir?
         //Gelen http isteklerini (GET, POST, PUT, DELETE vs) yakalayıp, Response döndürmek.
         [HttpGet]
         public async Task<IActionResult> Get()
         {
-            var service = new ProductService();
-            var products = service.GetProducts();
+           
+            var products = productService.GetProducts();
             return Ok(products);
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(Product product)
         {
+            //ßvar service = new ProductService();
+            //service.AddProducts(product);
             await notificationService.SendNotification("satici@eshop.com","yeni ürün eklendi...");
             return Ok();
         }
