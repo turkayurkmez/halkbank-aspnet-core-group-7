@@ -4,10 +4,14 @@ Console.WriteLine("Hello, World!");
 /*
    SOLID prensipleri, gelecekte yapılması olası değişiklikleri minimum çabayla ve sistemi en az etkileyecek biçimde yapılmasını sağlar.
 
-   Single Responsibility Principle: Her nesnenin sadece bir sorumluluğu vardır. Yani bir sınıfta değişiklik yapabilmeniz için 
-   sadece bir sebebiniz olmalı.
+   Single Responsibility Principle: Her nesnenin sadece bir sorumluluğu vardır. Yani bir sınıfta değişiklik
+    yapabilmeniz için sadece bir sebebiniz olmalı.
 
-   Open/Closed Principle:Yeni bir özellik için, bir nesne gelişime AÇIK değişime KAPALI olmalıdır. 
+   Open/Closed Principle:Yeni bir özellik için, bir nesne gelişime AÇIK değişime KAPALI olmalıdır.
+
+   Liskov's Substution Principle: İki sınıf arasında miras ilişkisi varsa, miras veren ile miras alan birbirlerinin yerine kullanılabiliyor olmalı. 
+   Başka bir deyişle miras alan (derived) miras veren sınıfın (base) davranışını değiştirmemeli. Yani miras alabilmen için bu prensibe uymalısın.
+
 
 
 
@@ -28,3 +32,6 @@ OrderManagerAfter after = new OrderManagerAfter
 };
 
 System.Console.WriteLine(after.GetDiscountedPrice(1000));
+
+var rect = Geometry.GetShape(5,10);
+Console.WriteLine(rect.GetArea());
