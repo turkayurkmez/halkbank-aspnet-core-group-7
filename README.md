@@ -10,17 +10,26 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | `ECommerce/ECommerce.slnx` | Solution dosyası |
 | `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`) – controller'lar, middleware'ler, options |
 | `ECommerce/ECommerce.Application/` | Uygulama katmanı – servisler (`ProductService`, `NotificationService`), bildirim kanalları (`Notifications/`), repository sözleşmeleri (`Contracts/`) |
-| `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`) |
+| `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`) |
+| `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Migrations/`) |
+| `dotnet-tools.json` | Repoya özel .NET araçları (`dotnet-ef`) |
 | `Demo.Solid/SolidDemo/` | SOLID prensiplerini anlatan konsol demosu (`SRP.cs`, `OCP.cs`, `LSP.cs`, `ISP.cs`) |
 | `Demo.LifeTime.MVC/` | DI yaşam sürelerini (Singleton / Scoped / Transient) gösteren ASP.NET Core MVC demosu |
 
-Katman bağımlılıkları: `Api → Application → Domain`.
+Katman bağımlılıkları: `Api → Application → Domain` ve `Api → Infrastructure → Domain`.
 
 ## Çalıştırma
 
 ```bash
 dotnet run --project ECommerce/ECommerce.Api
 dotnet run --project Demo.Solid/SolidDemo
+```
+
+Veritabanı (EF Core) komutları, repo kök dizininde:
+
+```bash
+dotnet tool restore
+dotnet ef database update --project ECommerce/ECommerce.Infrastructure --startup-project ECommerce/ECommerce.Api
 ```
 
 ---
@@ -102,3 +111,36 @@ SOLID prensipleri, gelecekte olası değişikliklerin minimum çabayla ve sistem
 - **DIP (kısmi):** `ProductsController` somut `ProductService` ve `NotificationService` sınıflarına bağlı; `IProductService` / `INotificationService` arayüzleri eklenmeli. `ProductService` de henüz `IProductRepository` kullanmıyor (veri sınıf içinde sabit liste).
 - **Repository:** `IRepository<T>.GetById()` parametresiz, `ListProductsAsync` adı genel `T` için ürüne özgü; `Create` endpoint'i ürünü henüz kaydetmiyor, yalnızca bildirim gönderiyor.
 - **ISP / LSP:** `IRepository<T>` içindeki `Update`/`Delete` salt-okunur senaryolarda zorunlu olur; gerekirse okuma/yazma ayrılabilir.
+
+### 2026-12-16
+
+**Konu: Domain modelleme, Entity ilişkileri ve Entity Framework Core (Code First, SQLite)**
+
+- **Domain entity'leri:** `Product`'ın yanına `Category`, `Customer`, `Order`, `OrderItem` eklendi.
+  - İlişkiler: `Category` 1–N `Product`, `Customer` 1–N `Order`, `Order` 1–N `OrderItem`, `Product` 1–N `OrderItem`.
+  - `OrderItem.Price` satın alma anındaki fiyatı tutar; ürünün fiyatı sonradan değişse de sipariş etkilenmez.
+  - `Order.CalculateTotal()` ile toplam tutar entity'nin kendi davranışı olarak hesaplanır.
+- **Navigation property analizi:** Her ilişki için iki yönlü property gerekmez. `Product.OrderItems`, `OrderItem.Product` ve `OrderItem.Order` gereksiz bulunup yorum satırında bırakıldı.
+- **Data Annotations:** `Product.Name` ve `Price` üzerine `[Required]` ve Türkçe hata mesajları eklendi.
+- **Infrastructure katmanı:** `ECommerce.Infrastructure` projesi oluşturuldu (`Microsoft.EntityFrameworkCore.Sqlite`), solution'a eklendi ve `Api`'den referans verildi.
+- **DbContext** (`AppDbContext`): Her entity için `DbSet<T>`; ayarlar constructor'daki `DbContextOptions` ile dışarıdan alınır.
+  - Bağlantı cümlesi kritik veri içerebileceği için koda (`OnConfiguring`) yazılmaz; `appsettings.json` içindeki `ConnectionStrings:Default` değerinden okunur.
+  - `Program.cs`: `AddDbContext<AppDbContext>(option => option.UseSqlite(connectionString))`.
+- **Fluent API** (`OnModelCreating`):
+  - `Category.Name` zorunlu, en fazla 200 karakter.
+  - `Product.Sku` zorunlu, en fazla 50 karakter, **unique index**.
+  - `Product.Price` için `decimal(10,2)` kolon tipi.
+  - Navigation property olmadan da ilişki kurulabilir: `HasOne<Product>().WithMany()` / `HasMany(...).WithOne()` ve `HasForeignKey`.
+  - Silme davranışı: `Order` silinince `OrderItem`'lar da silinir (`Cascade`); `OrderItem → Product` ilişkisinde `NoAction`.
+- **Migration:** `dotnet-ef` local tool olarak (`dotnet-tools.json`), `Microsoft.EntityFrameworkCore.Design` paketi `Api` projesine eklendi. `init` migration'ı ile SQLite veritabanı (`ecommerce.db`) oluşturuldu.
+
+  ```bash
+  dotnet ef migrations add init --project ECommerce/ECommerce.Infrastructure --startup-project ECommerce/ECommerce.Api
+  ```
+
+- **İstek örneği:** `ECommerce.Api.http` içindeki `POST /api/products` isteğine JSON gövdesi eklendi.
+
+#### Dikkat edilecek noktalar / sonraki adımlar
+
+- `decimal` bir value type olduğundan `Price` üzerindeki `[Required]` etkisizdir; gönderilmezse `0` kabul edilir. Gerekirse `[Range]` kullanılabilir.
+- `AppDbContext` henüz servislerde kullanılmıyor: `ProductService` hâlâ sabit listeden okuyor, `POST /api/products` ürünü kaydetmiyor.
