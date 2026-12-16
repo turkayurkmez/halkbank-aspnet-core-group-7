@@ -12,6 +12,8 @@ public class OrderItem
     public int Quantity { get; set; }
     public decimal Price { get; set; } //satın alındığı andaki fiyat!!!
 
-    public Product? Product { get; set; }
-    public Order? Order { get; set; }
+
+  //Analiz ettik ve gerksiz bulduk: Order nesnesinden buraya koleksiyon olarak gelebilir.
+    // public Product? Product { get; set; }
+    // public Order? Order { get; set; }
 }

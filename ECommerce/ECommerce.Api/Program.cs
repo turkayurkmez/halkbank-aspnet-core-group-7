@@ -4,6 +4,8 @@ using ECommerce.Api.Middlewares;
 using ECommerce.Api.Options;
 using ECommerce.Application.Notifications;
 using ECommerce.Application.Services;
+using ECommerce.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +27,9 @@ builder.Services.AddScoped<ProductService>();
 //Scoped: her http isteğinde yeni instance alsın. Ama o istek boyunca aynı instance'ı kullansın
 //Transient: Her nesneye ihtiyaç duyulduğunda yeni instance alsın.
 //Singleton: Bir kere instance alsın. Sürekli onu kullansın.
+
+var connectionString = builder.Configuration.GetConnectionString("Default");
+builder.Services.AddDbContext<AppDbContext>(option=> option.UseSqlite(connectionString));
 
 var app = builder.Build();
 

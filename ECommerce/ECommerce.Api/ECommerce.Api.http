@@ -5,4 +5,12 @@ Accept: application/json
 
 ###
 POST {{ECommerce.Api_HostAddress}}/api/products
-Accept: application/json
+Content-Type: application/json
+
+{
+    "Name":"abc",
+    "Sku":"TST-005",
+   
+    "Stock":100,
+    "CategoryId":3
+}
