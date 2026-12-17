@@ -8,9 +8,14 @@ POST {{ECommerce.Api_HostAddress}}/api/products
 Content-Type: application/json
 
 {
-    "Name":"abc",
-    "Sku":"TST-005",
-   
+    "Name":"Mac book m6",
+    "Sku":"BIL-003",
+    "Price":200000,   
     "Stock":100,
-    "CategoryId":3
+    "CategoryId":2
 }
+
+### Id'ye göre ürün getir
+
+GET {{ECommerce.Api_HostAddress}}/api/products/4
+Accept: application/json

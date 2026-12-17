@@ -10,7 +10,17 @@ namespace ECommerce.Application.Services;
 */
 public class ProductService(IProductRepository repository) : IProductService
 {
-  
+    public async Task<Product> CreateAsync(Product product)
+    {
+        await repository.AddAsync(product);
+        return product;
+    }
+
+    public async Task<Product?> GetProductAsync(int id)
+    {
+       return await repository.GetById(id);
+    }
+
     public async Task<List<Product>> GetProductsAsync()
     {
         

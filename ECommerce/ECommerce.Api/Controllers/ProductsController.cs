@@ -19,13 +19,20 @@ namespace ECommerce.Api.Controllers
             return Ok(products);
         }
 
+        [HttpGet("{id}")]
+        public async Task<IActionResult> Get(int id)
+        {
+            Product product = await productService.GetProductAsync(id);
+            return Ok(product);
+        } 
+
         [HttpPost]
         public async Task<IActionResult> Create(Product product)
         {
             //ßvar service = new ProductService();
-            //service.AddProducts(product);
+            var createdProduct = await productService.CreateAsync(product);
             await notificationService.SendNotification("satici@eshop.com","yeni ürün eklendi...");
-            return Ok();
+            return CreatedAtAction(nameof(Get),new {id=createdProduct.Id},createdProduct);
         }
     }
 }

@@ -5,4 +5,6 @@ namespace ECommerce.Application.Services;
 public interface IProductService
 {
     Task<List<Product>> GetProductsAsync();
+    Task<Product> CreateAsync(Product product);
+    Task<Product> GetProductAsync(int id);
 }
