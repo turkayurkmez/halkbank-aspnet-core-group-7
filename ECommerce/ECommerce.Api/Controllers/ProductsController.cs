@@ -7,7 +7,7 @@ namespace ECommerce.Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class ProductsController(NotificationService notificationService, ProductService productService) : ControllerBase
+    public class ProductsController(NotificationService notificationService, IProductService productService) : ControllerBase
     {
         //Bu sınıfın sorumluluğu nedir?
         //Gelen http isteklerini (GET, POST, PUT, DELETE vs) yakalayıp, Response döndürmek.
@@ -15,7 +15,7 @@ namespace ECommerce.Api.Controllers
         public async Task<IActionResult> Get()
         {
            
-            var products = productService.GetProducts();
+            var products = await productService.GetProductsAsync();
             return Ok(products);
         }
 

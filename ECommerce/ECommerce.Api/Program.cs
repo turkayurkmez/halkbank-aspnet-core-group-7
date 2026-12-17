@@ -23,7 +23,7 @@ builder.Services.AddSingleton<INotificationChannel, SMSChannel>();
 builder.Services.AddSingleton<INotificationChannel, WhatsAppChannel>();
 
 builder.Services.AddScoped<NotificationService>();
-builder.Services.AddScoped<ProductService>(); 
+builder.Services.AddScoped<IProductService, ProductService>(); 
 //Scoped: her http isteğinde yeni instance alsın. Ama o istek boyunca aynı instance'ı kullansın
 //Transient: Her nesneye ihtiyaç duyulduğunda yeni instance alsın.
 //Singleton: Bir kere instance alsın. Sürekli onu kullansın.
@@ -33,6 +33,12 @@ builder.Services.AddDbContext<AppDbContext>(option=> option.UseSqlite(connection
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await DbSeeder.SeedAsync(db);
+}
 
 app.Logger.LogInformation("Aktif para birimi: {curr} ",app.Configuration["ShopSettings:Currency"] );
 

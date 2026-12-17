@@ -1,7 +1,7 @@
 using System;
 using ECommerce.Domain.Entities;
 
-namespace ECommerce.Application.Contracts;
+namespace ECommerce.Domain.Contracts;
 
 public interface IProductRepository : IRepository<Product>
 {

@@ -1,18 +1,19 @@
 using System;
+using ECommerce.Domain.Contracts;
 using ECommerce.Domain.Entities;
 
 namespace ECommerce.Application.Services;
 
-public class ProductService
+/*
+  Eğer bu sınıf Controller'a doğrudan gönderilirse o halde dependency ilişkisi
+  tightly coupled (sıkı bağ) ile bağlıdır.
+*/
+public class ProductService(IProductRepository repository) : IProductService
 {
-    private List<Product> products = [
-        new Product{ Id=1, Name="Ürün A", Price=100, Sku="TST-001", CategoryId=1, Stock=20 },
-        new Product{ Id=2, Name="Ürün B", Price=100, Sku="TST-002", CategoryId=8, Stock=20 },
-        new Product{ Id=3, Name="Ürün C", Price=100, Sku="TST-003", CategoryId=9, Stock=20 }
-
-    ];
-    public List<Product> GetProducts()
+  
+    public async Task<List<Product>> GetProductsAsync()
     {
-          return products;
+        
+        return (await repository.ListProductsAsync()).ToList();
     }
 }
