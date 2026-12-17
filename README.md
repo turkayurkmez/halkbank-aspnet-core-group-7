@@ -8,15 +8,15 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | Yol | Açıklama |
 | --- | --- |
 | `ECommerce/ECommerce.slnx` | Solution dosyası |
-| `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`) – controller'lar, middleware'ler, options |
-| `ECommerce/ECommerce.Application/` | Uygulama katmanı – servisler (`ProductService`, `NotificationService`), bildirim kanalları (`Notifications/`), repository sözleşmeleri (`Contracts/`) |
-| `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`) |
-| `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Migrations/`) |
+| `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`) – controller'lar, middleware'ler, options |
+| `ECommerce/ECommerce.Application/` | Uygulama katmanı – servisler (`IProductService`, `ProductService`, `NotificationService`), bildirim kanalları (`Notifications/`) |
+| `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`) |
+| `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/ProductRepository.cs`) |
 | `dotnet-tools.json` | Repoya özel .NET araçları (`dotnet-ef`) |
 | `Demo.Solid/SolidDemo/` | SOLID prensiplerini anlatan konsol demosu (`SRP.cs`, `OCP.cs`, `LSP.cs`, `ISP.cs`) |
 | `Demo.LifeTime.MVC/` | DI yaşam sürelerini (Singleton / Scoped / Transient) gösteren ASP.NET Core MVC demosu |
 
-Katman bağımlılıkları: `Api → Application → Domain` ve `Api → Infrastructure → Domain`.
+Katman bağımlılıkları: `Api → Application → Domain` ve `Api → Infrastructure → Domain`. Repository arayüzleri `Domain`'de olduğundan `Application` (servisler) ve `Infrastructure` (uygulamalar) birbirini tanımadan aynı sözleşmeye bağlanır.
 
 ## Çalıştırma
 
@@ -144,3 +144,33 @@ SOLID prensipleri, gelecekte olası değişikliklerin minimum çabayla ve sistem
 
 - `decimal` bir value type olduğundan `Price` üzerindeki `[Required]` etkisizdir; gönderilmezse `0` kabul edilir. Gerekirse `[Range]` kullanılabilir.
 - `AppDbContext` henüz servislerde kullanılmıyor: `ProductService` hâlâ sabit listeden okuyor, `POST /api/products` ürünü kaydetmiyor.
+
+### 2026-12-17
+
+**Konu: Repository Pattern, servis katmanında DIP, veritabanı seed'i ve OpenAPI/Scalar dokümantasyonu**
+
+- **DIP – servis arayüzü:** `ProductsController` artık somut `ProductService`'e değil `IProductService` arayüzüne bağlı; `Program.cs`'te `AddScoped<IProductService, ProductService>()`. Somut sınıfa bağımlılık "tightly coupled" (sıkı bağ) olur; arayüz sayesinde controller, servisin yerine geçecek başka bir uygulamadan etkilenmez.
+- **Repository sözleşmelerinin taşınması:** `IRepository<T>` ve `IProductRepository`, `Application/Contracts` yerine `ECommerce.Domain/Contracts` altına alındı (namespace `ECommerce.Domain.Contracts`). Böylece `Application` ve `Infrastructure` katmanları sözleşmeyi `Domain`'den alır.
+- **`ProductService` + `IProductRepository`:** Sabit liste kaldırıldı; servis, constructor'dan `IProductRepository` alıp veriyi repository üzerinden okur/yazar. Eski 12-15 notundaki "servis repository kullanmıyor" maddesi böylece kapandı.
+  - `IProductService`: `GetProductsAsync()`, `GetProductAsync(int id)`, `CreateAsync(Product)`.
+  - `IRepository<T>.GetById()` artık `GetById(int id)` (12-15'teki parametresiz imza hatası düzeltildi).
+- **`ProductRepository` (EF Core):** `AppDbContext`'i constructor'dan alır ve `IProductRepository`'yi uygular; `Program.cs`'te `AddScoped<IProductRepository, ProductRepository>()`.
+  - Çalışan metotlar: `AddAsync` (ekler ve `SaveChangesAsync` çağırır), `GetById`, `ListProductsAsync`.
+  - `Update`, `Delete`, `GetProductsByCategoryAsync`, `Search` henüz `NotImplementedException` fırlatır.
+- **`AsNoTracking()`:** Salt-okunur sorgularda (`GetById`, `ListProductsAsync`) EF Core'un change tracking'i kapatıldı; nesneler izlenmediği için bellek ve CPU maliyeti düşer. Güncelleme yapılacak sorgularda kullanılmamalıdır.
+- **Controller endpoint'leri:**
+  - `GET /api/products/{id}` eklendi (id'ye göre ürün).
+  - `POST /api/products` artık ürünü gerçekten kaydeder ve `201 Created` + `Location` başlığı döner (`CreatedAtAction(nameof(Get), new { id }, product)`); ardından satıcıya bildirim gönderilir.
+  - `ECommerce.Api.http` dosyasına örnek `POST` (fiyat dahil) ve `GET /api/products/4` istekleri eklendi.
+- **`DbSeeder`** (`Infrastructure/Data/DbSeeder.cs`): Development ortamında uygulama başlarken `Database.MigrateAsync()` ile bekleyen migration'ları uygular; kategori yoksa 3 kategori (Oyuncak, Bilgisayar, Kitap), her birine bir ürün ve 3 örnek müşteri ekler.
+- **OpenAPI + Scalar:** `Scalar.AspNetCore` paketi eklendi; `AddOpenApi()` ile doküman üretilir, Development ortamında `app.MapOpenApi()` ve `app.MapScalarApiReference()` ile etkinleşir. Scalar arayüzü varsayılan olarak `/scalar` adresinde açılır, OpenAPI JSON'u `/openapi/v1.json` adresindedir.
+
+#### Dikkat edilecek noktalar / sonraki adımlar
+
+- **Seed hatası:** `DbSeeder`'da müşteri ekleme `if (!await db.Categories.AnyAsync())` bloğunun **dışında**; uygulama her Development başlangıcında aynı 3 müşteriyi tekrar ekler. Müşteri ekleme bloğun içine alınmalı (ya da `Customers.AnyAsync()` ile ayrıca kontrol edilmeli).
+- **404 yok:** `GET /api/products/{id}` bulunamayan ürün için `200 OK` + boş gövde döner; `NotFound()` dönmesi gerekir. `IProductService.GetProductAsync` dönüş tipi de `Product?` olmalı (arayüzde `Product`, uygulamada `Product?`).
+- **Doğrulama:** `POST` içinde model doğrulaması ve `Category` varlığı kontrol edilmiyor; geçersiz `CategoryId` veritabanı hatasına (500) yol açar. `Product` doğrudan API modeli olarak kullanılıyor; ileride DTO'ya geçilebilir.
+- **Bildirim sırası:** Ürün kaydedildikten sonra bildirim gönderilir; bildirim hata verirse ürün yine de kaydedilmiş olur.
+- **Tamamlanmamış repository:** `Update`, `Delete`, `Search`, `GetProductsByCategoryAsync` uygulanmadı; `Update`/`Delete` ayrıca `async` değil, `SaveChanges` çağrısı kimin sorumluluğunda olmalı (Unit of Work) kararlaştırılmadı.
+- **DIP (kısmi):** `NotificationService` hâlâ somut sınıf olarak enjekte ediliyor; `INotificationService` arayüzü eklenebilir.
+- **Veritabanı dosyası:** `ecommerce.db` repoda takipli olduğundan her çalıştırmada değişiklik olarak görünür; `.gitignore`'a eklenmesi düşünülebilir.
