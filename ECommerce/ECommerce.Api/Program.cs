@@ -8,9 +8,11 @@ using ECommerce.Domain.Contracts;
 using ECommerce.Infrastructure.Data;
 using ECommerce.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddOpenApi();
 //builder nesnesinin amacı, request, response vs gibi bileşenleri konfigüre edip bir httpcontext nesnesi oluşturmak.
 
 builder.Services.AddControllers();
@@ -36,8 +38,14 @@ builder.Services.AddDbContext<AppDbContext>(option=> option.UseSqlite(connection
 
 var app = builder.Build();
 
+
+
 if (app.Environment.IsDevelopment())
 {
+
+    app.MapOpenApi();
+    app.MapScalarApiReference();
+
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await DbSeeder.SeedAsync(db);

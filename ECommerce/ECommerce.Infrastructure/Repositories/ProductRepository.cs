@@ -21,7 +21,9 @@ public class ProductRepository(AppDbContext db) : IProductRepository
 
     public async Task<Product?> GetById(int id)
     {
-       return await db.Products.FirstOrDefaultAsync(p=>p.Id == id);
+       return await db.Products.AsNoTracking().FirstOrDefaultAsync(p=>p.Id == id);  
+
+       
     }
 
     public Task<IReadOnlyList<Product>> GetProductsByCategoryAsync(int categoryId)
@@ -31,7 +33,7 @@ public class ProductRepository(AppDbContext db) : IProductRepository
 
     public async Task<IReadOnlyList<Product>> ListProductsAsync()
     {
-         return await db.Products.ToListAsync();
+         return await db.Products.AsNoTracking().ToListAsync();
     }
 
     public Task<IReadOnlyList<Product>> Search(string name)
