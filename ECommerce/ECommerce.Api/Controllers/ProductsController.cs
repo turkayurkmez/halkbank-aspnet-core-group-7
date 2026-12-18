@@ -34,5 +34,11 @@ namespace ECommerce.Api.Controllers
             await notificationService.SendNotification("satici@eshop.com","yeni ürün eklendi...");
             return CreatedAtAction(nameof(Get),new {id=createdProduct.Id},createdProduct);
         }
+
+        [HttpGet("getByCategory/{categoryId:int}")]
+        public async Task<IActionResult> GetByCategory(int categoryId)
+        {
+            return Ok(await productService.GetProductsWihCategoryAsync(categoryId));
+        }
     }
 }

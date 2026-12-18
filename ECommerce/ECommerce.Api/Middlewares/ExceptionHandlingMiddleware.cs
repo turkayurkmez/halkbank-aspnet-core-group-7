@@ -22,7 +22,7 @@ public class ExceptionHandlingMiddleware
         }
         catch (Exception ex)
         {
-            _logger.LogError("İşlenmeyen (ve beklenmeyen) bir hata meydana geldi: {Method}, {Path}",
+            _logger.LogError(ex, "İşlenmeyen (ve beklenmeyen) bir hata meydana geldi: {Method}, {Path}",
                 context.Request.Method, context.Request.Path);
 
             if (context.Response.HasStarted)

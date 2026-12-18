@@ -27,13 +27,17 @@ public static class DbSeeder
                 new Product { Name = "dell xps", CategoryId = computers.Id, Price = 150000, Sku = "BIL-001", Stock = 50 },
                 new Product { Name = "ASP.NET Core", CategoryId = books.Id, Price = 750, Sku = "KTP-001", Stock = 50 }
             );
+
+            db.Customers.AddRange(
+          new Customer { FullName = "Özlem Yıldız", Email = "ozlem@sample.com" },
+          new Customer { FullName = "Yakup Tatlı", Email = "yakup@sample.com" },
+          new Customer { FullName = "Nisa Aydın", Email = "nisa@sample.com" }
+       );
         }
 
-        db.Customers.AddRange(
-           new Customer { FullName = "Özlem Yıldız", Email = "ozlem@sample.com" },
-           new Customer { FullName = "Yakup Tatlı", Email = "yakup@sample.com" },
-           new Customer { FullName = "Nisa Aydın", Email = "nisa@sample.com" }
-        );
+
+
+
 
         await db.SaveChangesAsync();
 

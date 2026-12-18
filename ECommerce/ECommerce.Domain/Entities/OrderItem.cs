@@ -2,7 +2,7 @@ using System;
 
 namespace ECommerce.Domain.Entities;
 
-public class OrderItem
+public class OrderItem : IEntity
 {
     public int Id { get; set; }
     public int OrderId { get; set; }
@@ -14,6 +14,6 @@ public class OrderItem
 
 
   //Analiz ettik ve gerksiz bulduk: Order nesnesinden buraya koleksiyon olarak gelebilir.
-    // public Product? Product { get; set; }
+     public Product? Product { get; set; }
     // public Order? Order { get; set; }
 }

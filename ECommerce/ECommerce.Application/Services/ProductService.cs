@@ -26,4 +26,9 @@ public class ProductService(IProductRepository repository) : IProductService
         
         return (await repository.ListProductsAsync()).ToList();
     }
+
+    public async Task<IReadOnlyList<Product>> GetProductsWihCategoryAsync(int categoryId)
+    {
+        return await repository.GetProductsByCategoryAsync(categoryId);
+    }
 }
