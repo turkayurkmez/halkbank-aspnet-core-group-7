@@ -1,33 +1,49 @@
 using System;
+using System.Linq.Expressions;
 using ECommerce.Domain.Contracts;
 using ECommerce.Domain.Entities;
+using ECommerce.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace ECommerce.Infrastructure.Repositories;
 
-public class Repository<T> : IRepository<T> where T : class, IEntity, new()
+public class Repository<T>(AppDbContext db) : IRepository<T> where T : class, IEntity, new()
 {
-    public Task AddAsync(T entity)
+
+    protected AppDbContext Db { get; } = db;
+    protected DbSet<T> Set =>  Db.Set<T>();
+    public async Task AddAsync(T entity)
     {
-        throw new NotImplementedException();
+        await Set.AddAsync(entity);
+        await Db.SaveChangesAsync();
     }
 
     public void Delete(T entity)
     {
-        throw new NotImplementedException();
+        Set.Remove(entity);
+        Db.SaveChanges();
     }
 
-    public Task<T?> GetById(int id)
+    public async Task<T?> GetById(int id)
     {
-        throw new NotImplementedException();
+       return await  Set.FindAsync(id);
+       
     }
 
-    public Task<IReadOnlyList<T>> ListProductsAsync()
+    public async Task<IReadOnlyList<T>> ListProductsAsync(Expression<Func<T,bool>> predicate =null)
     {
-        throw new NotImplementedException();
+       var query = Set.AsNoTracking();
+       if (predicate is not null)
+       {
+          query = query.Where(predicate);
+       }
+
+       return await query.ToListAsync();
     }
 
     public void Update(T entity)
     {
-        throw new NotImplementedException();
+      Set.Update(entity);
+      Db.SaveChanges();
     }
 }
