@@ -10,8 +10,8 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | `ECommerce/ECommerce.slnx` | Solution dosyası |
 | `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`) – controller'lar, middleware'ler, options |
 | `ECommerce/ECommerce.Application/` | Uygulama katmanı – servisler (`IProductService`, `ProductService`, `NotificationService`), bildirim kanalları (`Notifications/`) |
-| `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`) |
-| `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/ProductRepository.cs`) |
+| `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`, işaretleyici arayüz `IEntity`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`) |
+| `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/Repository.cs` generic taban, `ProductRepository.cs`, `OrderRepository.cs`) |
 | `dotnet-tools.json` | Repoya özel .NET araçları (`dotnet-ef`) |
 | `Demo.Solid/SolidDemo/` | SOLID prensiplerini anlatan konsol demosu (`SRP.cs`, `OCP.cs`, `LSP.cs`, `ISP.cs`) |
 | `Demo.LifeTime.MVC/` | DI yaşam sürelerini (Singleton / Scoped / Transient) gösteren ASP.NET Core MVC demosu |
@@ -174,3 +174,32 @@ SOLID prensipleri, gelecekte olası değişikliklerin minimum çabayla ve sistem
 - **Tamamlanmamış repository:** `Update`, `Delete`, `Search`, `GetProductsByCategoryAsync` uygulanmadı; `Update`/`Delete` ayrıca `async` değil, `SaveChanges` çağrısı kimin sorumluluğunda olmalı (Unit of Work) kararlaştırılmadı.
 - **DIP (kısmi):** `NotificationService` hâlâ somut sınıf olarak enjekte ediliyor; `INotificationService` arayüzü eklenebilir.
 - **Veritabanı dosyası:** `ecommerce.db` repoda takipli olduğundan her çalıştırmada değişiklik olarak görünür; `.gitignore`'a eklenmesi düşünülebilir.
+
+### 2026-12-18
+
+**Konu: Eager Loading (`Include`), generic Repository tabanı, `IEntity` kısıtı ve predicate ile filtreleme**
+
+- **Eager Loading – `Include`:** `ProductRepository.GetProductsByCategoryAsync` artık çalışıyor: `AsNoTracking().Include(p => p.Category).Where(p => p.CategoryId == categoryId)`.
+  - `Include`, join ile hangi navigation property'nin yükleneceğini geliştiricinin açıkça belirlemesidir (Eager Loading).
+  - Alternatif **Lazy Loading**, navigation property'leri otomatik yükler; döngü içinde tetiklenince **N + 1 problemi** (her kayıt için ayrı sorgu) doğurur, bu yüzden tercih edilmez.
+  - `OrderRepository.GetOrderDetail` ile çok seviyeli yükleme gösterildi: `Include(Customer)` + `Include(OrderItems).ThenInclude(Product).ThenInclude(Category)`. Bu metot hiçbir yerden çağrılmaz, yalnızca örnektir.
+  - Bunun için `OrderItem.Product` navigation property'si yorumdan çıkarıldı (12-16'daki "gereksiz" kararı, `ThenInclude` ihtiyacıyla değişti).
+- **Yeni endpoint:** `GET /api/products/getByCategory/{categoryId}` → `IProductService.GetProductsWihCategoryAsync` → `IProductRepository.GetProductsByCategoryAsync`.
+- **Döngüsel referans:** `Category ↔ Product` ilişkisi JSON serileştirmede döngü yarattığı için `AddControllers().AddJsonOptions(... ReferenceHandler = ReferenceHandler.IgnoreCycles)` eklendi.
+- **`IEntity` işaretleyici arayüzü:** Üyesi olmayan, yalnızca sınıfları işaretleyen arayüz; `Product`, `Category`, `Customer`, `Order`, `OrderItem` uygular. `IRepository<T>` kısıtı `where T : class, IEntity, new()` oldu; böylece repository'ye yalnızca domain entity'leri verilebilir.
+- **Generic `Repository<T>` (Infrastructure):** `AppDbContext` alan tek bir taban sınıf; `AddAsync`, `GetById` (`FindAsync`), `ListProductsAsync`, `Update`, `Delete` metotlarını bir kez yazar. `protected Db` ve `Set` (`Db.Set<T>()`) türetilmiş sınıflara açılır.
+  - `ProductRepository`, `Repository<Product>`'tan türetildi (`: Repository<Product>(db), IProductRepository`); tekrarlanan CRUD kodu silindi, yalnızca ürüne özgü `GetProductsByCategoryAsync` ve `Search` kaldı. (DRY; 12-17'deki `NotImplementedException` metotları `Update`, `Delete` ve `Search` artık çalışır durumda.)
+- **Predicate ile filtreleme:** `ListProductsAsync(Expression<Func<T, bool>> predicate = null)` – koşul verilirse `Where` ile veritabanı sorgusuna eklenir; `Search(name)` bu sayede `ListProductsAsync(p => p.Name.Contains(...))` olarak yazıldı. `Expression` kullanımı, filtrenin bellekte değil SQL tarafında çalışmasını sağlar.
+- **Küçük düzeltmeler:**
+  - `ExceptionHandlingMiddleware`: `LogError` artık exception nesnesini (`ex`) de alır; stack trace loga düşer.
+  - `DbSeeder`: Müşteri ekleme `Categories.AnyAsync()` bloğunun içine alındı; 12-17'de not edilen "her başlangıçta müşterilerin tekrar eklenmesi" hatası kapandı.
+
+#### Dikkat edilecek noktalar / sonraki adımlar
+
+- **`Search` çevrilemeyebilir:** `p.Name.Contains(name, StringComparison.OrdinalIgnoreCase)` EF Core'da SQL'e çevrilemez ve çalışma anında hata verebilir; `EF.Functions.Like(p.Name, $"%{name}%")` ya da `Name.ToLower().Contains(name.ToLower())` kullanılmalı. Ayrıca henüz controller'da bu metoda ulaşan bir endpoint yok.
+- **`GetById` davranışı değişti:** Önceki `AsNoTracking().FirstOrDefaultAsync` yerine `FindAsync` kullanılıyor; nesne artık **izleniyor** (12-17'deki `AsNoTracking` kazancı bu metot için kayboldu). `FindAsync(id)` ayrıca anahtarın `Id` olduğunu varsayar, ama `IEntity` içinde `Id` tanımlı değil; `int Id { get; }` eklenirse kısıt daha anlamlı olur.
+- **`SaveChanges` her işlemde:** `Update` ve `Delete` senkron `SaveChanges()` çağırıyor, `AddAsync` ise `SaveChangesAsync()`; birden çok işlemi tek transaction'da toplamak için **Unit of Work** kararı hâlâ verilmedi.
+- **Varsayılan parametre:** `Expression<...> predicate = null` nullable uyarısı üretir; `= null` yerine `Expression<...>? predicate = null` yazılmalı.
+- **İsimlendirme:** `GetProductsWihCategoryAsync` (yazım hatası: `Wih`) ve `ListProductsAsync` genel `T` için ürüne özgü bir ad; `ListAsync` gibi nötr bir isim daha uygun.
+- **`Repository<T>` DI kaydı yok:** `Program.cs`'te yalnızca `IProductRepository` kayıtlı; `OrderRepository` arayüzsüz ve kayıtsız.
+- **Önceki notlar hâlâ geçerli:** `GET /api/products/{id}` için `404` dönmüyor, `POST` doğrulaması yok, `NotificationService` somut sınıf, `ecommerce.db` repoda takipli (bu commit'te de değişti).
