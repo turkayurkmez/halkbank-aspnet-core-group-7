@@ -9,9 +9,9 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | --- | --- |
 | `ECommerce/ECommerce.slnx` | Solution dosyası |
 | `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`) – controller'lar, middleware'ler, options |
-| `ECommerce/ECommerce.Application/` | Uygulama katmanı – servisler (`IProductService`, `ProductService`, `NotificationService`), bildirim kanalları (`Notifications/`) |
-| `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`, işaretleyici arayüz `IEntity`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`) |
-| `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/Repository.cs` generic taban, `ProductRepository.cs`, `OrderRepository.cs`) |
+| `ECommerce/ECommerce.Application/` | Uygulama katmanı – servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`) |
+| `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`, işaretleyici arayüz `IEntity`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`, `IUnitOfWork`) |
+| `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/Repository.cs` generic taban, `ProductRepository.cs`, `OrderRepository.cs`, `UnitOfWork.cs`) |
 | `dotnet-tools.json` | Repoya özel .NET araçları (`dotnet-ef`) |
 | `Demo.Solid/SolidDemo/` | SOLID prensiplerini anlatan konsol demosu (`SRP.cs`, `OCP.cs`, `LSP.cs`, `ISP.cs`) |
 | `Demo.LifeTime.MVC/` | DI yaşam sürelerini (Singleton / Scoped / Transient) gösteren ASP.NET Core MVC demosu |
@@ -203,3 +203,36 @@ SOLID prensipleri, gelecekte olası değişikliklerin minimum çabayla ve sistem
 - **İsimlendirme:** `GetProductsWihCategoryAsync` (yazım hatası: `Wih`) ve `ListProductsAsync` genel `T` için ürüne özgü bir ad; `ListAsync` gibi nötr bir isim daha uygun.
 - **`Repository<T>` DI kaydı yok:** `Program.cs`'te yalnızca `IProductRepository` kayıtlı; `OrderRepository` arayüzsüz ve kayıtsız.
 - **Önceki notlar hâlâ geçerli:** `GET /api/products/{id}` için `404` dönmüyor, `POST` doğrulaması yok, `NotificationService` somut sınıf, `ecommerce.db` repoda takipli (bu commit'te de değişti).
+
+### 2026-12-21
+
+**Konu: Tam CRUD, Unit of Work deseni, DTO (`CreateProductRequest`) ve FluentValidation ile doğrulama**
+
+- **CRUD tamamlandı** (`ProductsController` + `IProductService`):
+  - `PUT /api/products/{id}`: Gövdedeki `Product.Id` ile rota `id`'si eşleşmezse `400` döner. Servis, `IsExistsAsync` ile ürünün varlığını kontrol eder; yoksa `null` döner, varsa `Update` + `SaveChangesAsync` çağrılır.
+  - `DELETE /api/products/{id}`: Ürün bulunursa silinir ve `204 NoContent` döner; bulunamazsa `400` döner.
+  - `IRepository<T>`'a `IsExistsAsync(int id)` eklendi (`Set.AnyAsync(x => x.Id == id)`). Bunun için `IEntity` içine `int Id { get; set; }` eklendi; 12-18'de not edilen "`IEntity`'de `Id` tanımlı değil" eksiği kapandı.
+  - Güncellemede (yorum satırında bırakılan alternatif) change tracking sayesinde kayıt önce okunup alanları tek tek atanabilir; mevcut kod ise `Update(product)` ile tüm entity'yi işaretler.
+- **Unit of Work deseni:** Tek bir iş birimindeki tüm değişiklikleri **tek seferde ve tek transaction'da** kaydetmek için kullanılır.
+  - `IUnitOfWork` (`Domain/Contracts`): `ProductRepository`, `CategoryRepository`, `CustomerRepository` ve `SaveChangesAsync()`.
+  - `UnitOfWork` (`Infrastructure/Repositories`): Aynı `AppDbContext` örneğini paylaşan repository'leri **lazy initialization** (`??=`) ile oluşturur; kullanılmayan repository maliyet yaratmaz.
+  - `Repository<T>` içindeki `AddAsync`, `Update` ve `Delete` artık `SaveChanges` **çağırmaz** (12-18'de not edilen sync/async `SaveChanges` tutarsızlığı kapandı); kaydetme sorumluluğu `uow.SaveChangesAsync()` ile servise geçti.
+  - `ProductService` artık `IProductRepository` yerine `IUnitOfWork` alır; `Program.cs`'te `AddScoped<IUnitOfWork, UnitOfWork>()` kaydı eklendi, `IProductRepository` kaydı kaldırıldı (repository'lere yalnızca UoW üzerinden erişilir).
+- **DTO – `CreateProductRequest`:** `POST /api/products` artık `Product` entity'sini değil, `record CreateProductRequest(Name, Sku, Price, Stock, CategoryId)` modelini alır (`ECommerce.Application/Requests`). `Id` istemciden gelmez; `ProductService.CreateAsync` isteği `Product`'a eşler. Böylece entity doğrudan API modeli olarak kullanılmaz (12-17'deki DTO önerisi uygulandı).
+- **Doğrulama – FluentValidation:**
+  - İlk adımda record parametresine `[Required]` (Data Annotations) eklendi; ardından doğrulama kuralları ayrı bir sınıfa taşınarak bu öznitelik kaldırıldı.
+  - `FluentValidation` ve `FluentValidation.DependencyInjectionExtensions` (12.2.0) paketleri `Application` projesine eklendi.
+  - `CreateProductRequestValidator : AbstractValidator<CreateProductRequest>`: `Name` boş olamaz, 2–200 karakter; `Price > 0`; `Stock >= 0`. Mesajlar `WithMessage` ile Türkçe verilir.
+  - `AddValidatorsFromAssemblyContaining<CreateProductRequestValidator>()` ile assembly'deki tüm validator'lar DI'a kaydedilir; controller `IValidator<CreateProductRequest>` enjekte eder.
+  - `Create` içinde `ValidateAsync` çağrılır; geçersizse `400 BadRequest` ve `{ PropertyName, ErrorMessage }` listesi döner. Doğrulama servise/DB'ye ulaşmadan, controller girişinde yapılır.
+- **Migration (`what_change`):** `OrderItems → Products` yabancı anahtarı `NoAction` yerine `Cascade` olarak güncellendi (SQLite'ta veritabanı dosyası `ecommerce.db` yeniden değişti). Bunun sebebi `AppDbContext`'te bu ilişkinin Fluent API tanımının yorum satırına alınmasıdır; EF Core artık `OrderItem.Product` navigation'ından kurallı ilişkiyi kendisi çıkarır ve varsayılan davranış `Cascade`'dir.
+
+#### Dikkat edilecek noktalar / sonraki adımlar
+
+- **Cascade riski:** Bir ürün silindiğinde ona ait **tüm sipariş kalemleri de silinir** (geçmiş siparişlerin toplamı bozulur). 12-16'daki "sipariş geçmişini koruma" amacı için ilişki `Restrict`/`NoAction` olarak geri alınmalı (yorum satırındaki kodda `Restrict` yazılmış, ancak kapalı). Ayrıca migration adı (`what_change`) anlamsız; `DeleteBehavior` değişikliğini anlatan bir ad tercih edilmeli.
+- **`Delete` ve `GetById`:** `GET /api/products/{id}` hâlâ bulunamayan ürün için `200` + boş gövde döner; `DELETE` ise bulunamayan ürün için `404` yerine `400` döner. İkisi de `NotFound()` olmalı.
+- **`PUT` doğrulaması yok:** Yalnızca `POST` FluentValidation'dan geçer; `PUT` hâlâ `Product` entity'sini alır ve doğrulanmaz (ör. `UpdateProductRequest` + validator). Ayrıca `UpdateAsync` imzası `Task<Product>` ama `null` dönebilir (`Task<Product?>` olmalı); controller `null` için `200 OK` döner, `404` dönmelidir.
+- **`Category` varlığı:** Geçersiz `CategoryId` hâlâ doğrulanmıyor; validator'a `CategoryId > 0` ve `IsExistsAsync` kontrolü eklenebilir. `Sku` için de kural yok (boş olabilir, `unique index` ihlali 500 üretir).
+- **`UnitOfWork.Dispose`:** `AppDbContext` DI container'ı tarafından yönetildiğinden `db.Dispose()` çağrısı gereksizdir; ayrıca `IUnitOfWork` `IDisposable` değildir. Nullable uyarıları da vardır (`private IProductRepository productRepository;` → `?`).
+- **Hata mesajı:** `CreateProductRequest` içindeki kaldırılan `[Required]` mesajında yazım hatası vardı (`zounludur`); validator mesajlarında bu tür hatalara dikkat edilmeli.
+- **Önceki notlar hâlâ geçerli:** `NotificationService` somut sınıf, `Search`'teki `StringComparison.OrdinalIgnoreCase` çevrilememe riski, `GetById`'nin `FindAsync` ile izlenen nesne döndürmesi, `GetProductsWihCategoryAsync` yazım hatası, `ecommerce.db` repoda takipli.
