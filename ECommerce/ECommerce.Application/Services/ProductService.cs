@@ -49,21 +49,24 @@ public class ProductService(IUnitOfWork uow) : IProductService
 
     public async Task<Product?> UpdateAsync(Product product)
     {
-         var existedProduct = await uow.ProductRepository.GetById(product.Id);
-         if (existedProduct is null)
+         var isExisting = await uow.ProductRepository.IsExistsAsync(product.Id);
+         if (!isExisting)
          {
             return null;
          }
 
-         existedProduct.Name = product.Name;
-         existedProduct.Price = product.Price;
-         existedProduct.CategoryId = product.CategoryId;
-         existedProduct.Sku = product.Sku;
-         existedProduct.Stock = product.Stock;
-        
-         await uow.SaveChangesAsync();
+ //change tracking sayesinde bunu yapabiliyorsunuz:
+        //  existedProduct.Name = product.Name;
+        //  existedProduct.Price = product.Price;
+        //  existedProduct.CategoryId = product.CategoryId;
+        //  existedProduct.Sku = product.Sku;
+        //  existedProduct.Stock = product.Stock;
+ 
 
-         return existedProduct;
+        
+         uow.ProductRepository.Update(product);
+         await uow.SaveChangesAsync();
+         return product;
 
 
 

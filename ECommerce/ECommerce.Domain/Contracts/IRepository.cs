@@ -12,4 +12,6 @@ public interface IRepository<T> where T: class, IEntity, new()
 
     void Update(T entity);
     void Delete(T entity);
+
+    Task<bool> IsExistsAsync(int id);
 }

@@ -30,6 +30,11 @@ public class Repository<T>(AppDbContext db) : IRepository<T> where T : class, IE
        
     }
 
+    public async Task<bool> IsExistsAsync(int id)
+    {
+        return await Set.AnyAsync(x=>x.Id == id);
+    }
+
     public async Task<IReadOnlyList<T>> ListProductsAsync(Expression<Func<T,bool>> predicate =null)
     {
        var query = Set.AsNoTracking();
