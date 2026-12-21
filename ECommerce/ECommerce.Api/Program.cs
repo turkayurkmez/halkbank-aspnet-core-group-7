@@ -5,9 +5,11 @@ using ECommerce.Api.Middlewares;
 using ECommerce.Api.Options;
 using ECommerce.Application.Notifications;
 using ECommerce.Application.Services;
+using ECommerce.Application.Validators;
 using ECommerce.Domain.Contracts;
 using ECommerce.Infrastructure.Data;
 using ECommerce.Infrastructure.Repositories;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -33,7 +35,9 @@ builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 //Scoped: her http isteğinde yeni instance alsın. Ama o istek boyunca aynı instance'ı kullansın
 //Transient: Her nesneye ihtiyaç duyulduğunda yeni instance alsın.
-//Singleton: Bir kere instance alsın. Sürekli onu kullansın.
+//Singleton: Bir kere instance alsın. Sürekli onu kullansın.,
+
+builder.Services.AddValidatorsFromAssemblyContaining<CreateProductRequestValidator>();
 
 var connectionString = builder.Configuration.GetConnectionString("Default");
 builder.Services.AddDbContext<AppDbContext>(option=> option.UseSqlite(connectionString));

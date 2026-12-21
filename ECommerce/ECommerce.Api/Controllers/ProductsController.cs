@@ -1,6 +1,7 @@
 using ECommerce.Application.Requests;
 using ECommerce.Application.Services;
 using ECommerce.Domain.Entities;
+using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,15 +9,17 @@ namespace ECommerce.Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class ProductsController(NotificationService notificationService, 
-                                    IProductService productService) : ControllerBase
+    public class ProductsController(NotificationService notificationService,
+                                    IProductService productService,
+                                    IValidator<CreateProductRequest> validator
+                                    ) : ControllerBase
     {
         //Bu sınıfın sorumluluğu nedir?
         //Gelen http isteklerini (GET, POST, PUT, DELETE vs) yakalayıp, Response döndürmek.
         [HttpGet]
         public async Task<IActionResult> Get()
         {
-           
+
             var products = await productService.GetProductsAsync();
             return Ok(products);
         }
@@ -26,15 +29,23 @@ namespace ECommerce.Api.Controllers
         {
             Product product = await productService.GetProductAsync(id);
             return Ok(product);
-        } 
+        }
 
         [HttpPost]
         public async Task<IActionResult> Create(CreateProductRequest request)
         {
             //ßvar service = new ProductService();
+            var validationResult = await validator.ValidateAsync(request);
+            if (!validationResult.IsValid)
+            {
+                var result = validationResult.Errors.Select(e => new { e.PropertyName, e.ErrorMessage });
+
+                return BadRequest(result);
+            }
+
             var createdProduct = await productService.CreateAsync(request);
-            await notificationService.SendNotification("satici@eshop.com","yeni ürün eklendi...");
-            return CreatedAtAction(nameof(Get),new {id=createdProduct.Id},createdProduct);
+            await notificationService.SendNotification("satici@eshop.com", "yeni ürün eklendi...");
+            return CreatedAtAction(nameof(Get), new { id = createdProduct.Id }, createdProduct);
         }
 
         [HttpGet("getByCategory/{categoryId:int}")]
@@ -48,22 +59,22 @@ namespace ECommerce.Api.Controllers
         {
             if (id != product.Id)
             {
-                return BadRequest(new {error="gönderilen id ile güncellenecek ürün id'si eşleşmiyor!"});
+                return BadRequest(new { error = "gönderilen id ile güncellenecek ürün id'si eşleşmiyor!" });
             }
 
-            var updatedProduct =  await productService.UpdateAsync(product);
+            var updatedProduct = await productService.UpdateAsync(product);
             return Ok(updatedProduct);
         }
 
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteAsync(int id)
         {
-              var isDeleted = await productService.DeleteAsync(id);
-              if (!isDeleted)
-              {
-                 return BadRequest(); 
-              }
-              return NoContent();
+            var isDeleted = await productService.DeleteAsync(id);
+            if (!isDeleted)
+            {
+                return BadRequest();
+            }
+            return NoContent();
         }
     }
 }
