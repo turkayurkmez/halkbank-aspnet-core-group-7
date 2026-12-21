@@ -15,13 +15,13 @@ public class Repository<T>(AppDbContext db) : IRepository<T> where T : class, IE
     public async Task AddAsync(T entity)
     {
         await Set.AddAsync(entity);
-        await Db.SaveChangesAsync();
+       // await Db.SaveChangesAsync();
     }
 
     public void Delete(T entity)
     {
         Set.Remove(entity);
-        Db.SaveChanges();
+       // Db.SaveChanges();
     }
 
     public async Task<T?> GetById(int id)
@@ -44,6 +44,6 @@ public class Repository<T>(AppDbContext db) : IRepository<T> where T : class, IE
     public void Update(T entity)
     {
       Set.Update(entity);
-      Db.SaveChanges();
+     // Db.SaveChanges();
     }
 }

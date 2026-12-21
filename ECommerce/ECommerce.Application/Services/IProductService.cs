@@ -9,4 +9,7 @@ public interface IProductService
     Task<Product> GetProductAsync(int id);
 
     Task<IReadOnlyList<Product>> GetProductsWihCategoryAsync(int categoryId);
+
+    Task<Product> UpdateAsync(Product product);
+    Task<bool> DeleteAsync(int id);
 }

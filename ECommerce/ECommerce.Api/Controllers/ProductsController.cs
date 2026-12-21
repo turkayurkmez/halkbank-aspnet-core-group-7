@@ -7,7 +7,8 @@ namespace ECommerce.Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class ProductsController(NotificationService notificationService, IProductService productService) : ControllerBase
+    public class ProductsController(NotificationService notificationService, 
+                                    IProductService productService) : ControllerBase
     {
         //Bu sınıfın sorumluluğu nedir?
         //Gelen http isteklerini (GET, POST, PUT, DELETE vs) yakalayıp, Response döndürmek.
@@ -39,6 +40,29 @@ namespace ECommerce.Api.Controllers
         public async Task<IActionResult> GetByCategory(int categoryId)
         {
             return Ok(await productService.GetProductsWihCategoryAsync(categoryId));
+        }
+
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> UpdateAsync(int id, Product product)
+        {
+            if (id != product.Id)
+            {
+                return BadRequest(new {error="gönderilen id ile güncellenecek ürün id'si eşleşmiyor!"});
+            }
+
+            var updatedProduct =  await productService.UpdateAsync(product);
+            return Ok(updatedProduct);
+        }
+
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> DeleteAsync(int id)
+        {
+              var isDeleted = await productService.DeleteAsync(id);
+              if (!isDeleted)
+              {
+                 return BadRequest(); 
+              }
+              return NoContent();
         }
     }
 }

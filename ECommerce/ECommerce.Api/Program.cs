@@ -30,7 +30,7 @@ builder.Services.AddSingleton<INotificationChannel, WhatsAppChannel>();
 
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<IProductService, ProductService>(); 
-builder.Services.AddScoped<IProductRepository, ProductRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 //Scoped: her http isteğinde yeni instance alsın. Ama o istek boyunca aynı instance'ı kullansın
 //Transient: Her nesneye ihtiyaç duyulduğunda yeni instance alsın.
 //Singleton: Bir kere instance alsın. Sürekli onu kullansın.

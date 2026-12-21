@@ -39,10 +39,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         //Dikkat: aşağıdaki bağlantılar Navigation Property'ler aracılığı ile yapılmadı! ilişki sadece
         //burada kuruldu!
-        modelBuilder.Entity<OrderItem>().HasOne<Product>()
-                                        .WithMany()
-                                        .HasForeignKey(i=>i.ProductId)
-                                        .OnDelete(DeleteBehavior.NoAction);
+        // modelBuilder.Entity<OrderItem>().HasOne<Product>()
+        //                                 .WithMany()
+        //                                 .HasForeignKey(i=>i.ProductId)
+        //                                 .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Order>().HasMany(o=>o.OrderItems)
                                     .WithOne()

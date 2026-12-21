@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.Tracing;
 using ECommerce.Domain.Contracts;
 using ECommerce.Domain.Entities;
 
@@ -8,27 +9,63 @@ namespace ECommerce.Application.Services;
   Eğer bu sınıf Controller'a doğrudan gönderilirse o halde dependency ilişkisi
   tightly coupled (sıkı bağ) ile bağlıdır.
 */
-public class ProductService(IProductRepository repository) : IProductService
+public class ProductService(IUnitOfWork uow) : IProductService
 {
     public async Task<Product> CreateAsync(Product product)
     {
-        await repository.AddAsync(product);
+        await uow.ProductRepository.AddAsync(product);
+        await uow.SaveChangesAsync();
         return product;
+    }
+
+    public async Task<bool> DeleteAsync(int id)
+    {
+        var existedProduct = await uow.ProductRepository.GetById(id);
+        if (existedProduct is null)
+        {
+             return false;
+        }
+        uow.ProductRepository.Delete(existedProduct);
+        await uow.SaveChangesAsync();
+        return true;
+
     }
 
     public async Task<Product?> GetProductAsync(int id)
     {
-       return await repository.GetById(id);
+       return await uow.ProductRepository.GetById(id);
     }
 
     public async Task<List<Product>> GetProductsAsync()
     {
         
-        return (await repository.ListProductsAsync()).ToList();
+        return (await uow.ProductRepository.ListProductsAsync()).ToList();
     }
 
     public async Task<IReadOnlyList<Product>> GetProductsWihCategoryAsync(int categoryId)
     {
-        return await repository.GetProductsByCategoryAsync(categoryId);
+        return await uow.ProductRepository.GetProductsByCategoryAsync(categoryId);
+    }
+
+    public async Task<Product?> UpdateAsync(Product product)
+    {
+         var existedProduct = await uow.ProductRepository.GetById(product.Id);
+         if (existedProduct is null)
+         {
+            return null;
+         }
+
+         existedProduct.Name = product.Name;
+         existedProduct.Price = product.Price;
+         existedProduct.CategoryId = product.CategoryId;
+         existedProduct.Sku = product.Sku;
+         existedProduct.Stock = product.Stock;
+        
+         await uow.SaveChangesAsync();
+
+         return existedProduct;
+
+
+
     }
 }
