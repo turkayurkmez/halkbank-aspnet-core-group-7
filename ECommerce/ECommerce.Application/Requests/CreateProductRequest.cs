@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations;
 
 namespace ECommerce.Application.Requests;
 
@@ -11,5 +12,5 @@ namespace ECommerce.Application.Requests;
   "categoryId": 1 
 }
 */
-public record CreateProductRequest(string Name, string Sku, decimal Price, int Stock, int CategoryId);
+public record CreateProductRequest([Required(ErrorMessage ="Ürün adı zounludur")]string Name, string Sku, decimal Price, int Stock, int CategoryId);
 
