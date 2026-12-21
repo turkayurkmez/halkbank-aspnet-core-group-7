@@ -1,3 +1,4 @@
+using ECommerce.Application.Requests;
 using ECommerce.Application.Services;
 using ECommerce.Domain.Entities;
 using Microsoft.AspNetCore.Http;
@@ -28,10 +29,10 @@ namespace ECommerce.Api.Controllers
         } 
 
         [HttpPost]
-        public async Task<IActionResult> Create(Product product)
+        public async Task<IActionResult> Create(CreateProductRequest request)
         {
             //ßvar service = new ProductService();
-            var createdProduct = await productService.CreateAsync(product);
+            var createdProduct = await productService.CreateAsync(request);
             await notificationService.SendNotification("satici@eshop.com","yeni ürün eklendi...");
             return CreatedAtAction(nameof(Get),new {id=createdProduct.Id},createdProduct);
         }

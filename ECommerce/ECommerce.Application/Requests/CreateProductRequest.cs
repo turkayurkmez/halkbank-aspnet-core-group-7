@@ -1,0 +1,15 @@
+using System;
+
+namespace ECommerce.Application.Requests;
+
+/*
+{  
+  "name": "",
+  "sku": "",
+  "price": 1,
+  "stock": 1,
+  "categoryId": 1 
+}
+*/
+public record CreateProductRequest(string Name, string Sku, decimal Price, int Stock, int CategoryId);
+

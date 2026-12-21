@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.Tracing;
+using ECommerce.Application.Requests;
 using ECommerce.Domain.Contracts;
 using ECommerce.Domain.Entities;
 
@@ -11,8 +12,19 @@ namespace ECommerce.Application.Services;
 */
 public class ProductService(IUnitOfWork uow) : IProductService
 {
-    public async Task<Product> CreateAsync(Product product)
+    public async Task<Product> CreateAsync(CreateProductRequest request)
     {
+
+        var product = new Product
+        {
+             Name = request.Name,
+             CategoryId = request.CategoryId,
+             Price = request.Price,
+             Sku = request.Sku,
+             Stock = request.Stock  
+        };
+
+
         await uow.ProductRepository.AddAsync(product);
         await uow.SaveChangesAsync();
         return product;

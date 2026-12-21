@@ -1,3 +1,4 @@
+using ECommerce.Application.Requests;
 using ECommerce.Domain.Entities;
 
 namespace ECommerce.Application.Services;
@@ -5,7 +6,7 @@ namespace ECommerce.Application.Services;
 public interface IProductService
 {
     Task<List<Product>> GetProductsAsync();
-    Task<Product> CreateAsync(Product product);
+    Task<Product> CreateAsync(CreateProductRequest request);
     Task<Product> GetProductAsync(int id);
 
     Task<IReadOnlyList<Product>> GetProductsWihCategoryAsync(int categoryId);
