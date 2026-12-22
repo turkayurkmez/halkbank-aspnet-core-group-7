@@ -4,14 +4,16 @@ using ECommerce.Domain.Entities;
 
 namespace ECommerce.Application.Services;
 
+//Şu an kullanılan paradigma formülü:
+//Her yeni feature = bu interface'e bir fonksiyon....
+//Yeni paradigma..... yarına :)
 public interface IProductService
 {
     Task<List<Product>> GetProductsAsync();
     Task<ProductCommandResponse> CreateAsync(CreateProductRequest request);
     Task<Product> GetProductAsync(int id);
-
     Task<IReadOnlyList<ProductDetailsResponse>> GetProductsWihCategoryAsync(int categoryId);
-
     Task<ProductCommandResponse> UpdateAsync(UpdateProductRequest request);
     Task<bool> DeleteAsync(int id);
+
 }
