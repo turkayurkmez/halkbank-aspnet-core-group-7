@@ -7,11 +7,11 @@ namespace ECommerce.Application.Services;
 public interface IProductService
 {
     Task<List<Product>> GetProductsAsync();
-    Task<Product> CreateAsync(CreateProductRequest request);
+    Task<ProductCommandResponse> CreateAsync(CreateProductRequest request);
     Task<Product> GetProductAsync(int id);
 
     Task<IReadOnlyList<ProductDetailsResponse>> GetProductsWihCategoryAsync(int categoryId);
 
-    Task<Product> UpdateAsync(Product product);
+    Task<ProductCommandResponse> UpdateAsync(UpdateProductRequest request);
     Task<bool> DeleteAsync(int id);
 }

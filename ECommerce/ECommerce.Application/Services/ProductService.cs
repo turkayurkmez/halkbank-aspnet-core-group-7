@@ -14,7 +14,7 @@ namespace ECommerce.Application.Services;
 */
 public class ProductService(IUnitOfWork uow) : IProductService
 {
-    public async Task<Product> CreateAsync(CreateProductRequest request)
+    public async Task<ProductCommandResponse> CreateAsync(CreateProductRequest request)
     {
 
         // var product = new Product
@@ -31,7 +31,7 @@ public class ProductService(IUnitOfWork uow) : IProductService
 
         await uow.ProductRepository.AddAsync(product);
         await uow.SaveChangesAsync();
-        return product;
+        return product.Adapt<ProductCommandResponse>();
     }
 
     public async Task<bool> DeleteAsync(int id)
@@ -82,9 +82,9 @@ public class ProductService(IUnitOfWork uow) : IProductService
         return response;
     }
 
-    public async Task<Product?> UpdateAsync(Product product)
+    public async Task<ProductCommandResponse?> UpdateAsync(UpdateProductRequest request)
     {
-        var isExisting = await uow.ProductRepository.IsExistsAsync(product.Id);
+        var isExisting = await uow.ProductRepository.IsExistsAsync(request.Id);
         if (!isExisting)
         {
             return null;
@@ -96,12 +96,10 @@ public class ProductService(IUnitOfWork uow) : IProductService
         //  existedProduct.CategoryId = product.CategoryId;
         //  existedProduct.Sku = product.Sku;
         //  existedProduct.Stock = product.Stock;
-
-
-
+        var product = request.Adapt<Product>();
         uow.ProductRepository.Update(product);
         await uow.SaveChangesAsync();
-        return product;
+        return product.Adapt<ProductCommandResponse>();
 
 
 
