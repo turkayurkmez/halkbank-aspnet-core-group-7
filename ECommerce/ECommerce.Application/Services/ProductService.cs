@@ -4,6 +4,7 @@ using ECommerce.Application.Requests;
 using ECommerce.Application.Responses;
 using ECommerce.Domain.Contracts;
 using ECommerce.Domain.Entities;
+using Mapster;
 
 namespace ECommerce.Application.Services;
 
@@ -16,14 +17,16 @@ public class ProductService(IUnitOfWork uow) : IProductService
     public async Task<Product> CreateAsync(CreateProductRequest request)
     {
 
-        var product = new Product
-        {
-             Name = request.Name,
-             CategoryId = request.CategoryId,
-             Price = request.Price,
-             Sku = request.Sku,
-             Stock = request.Stock  
-        };
+        // var product = new Product
+        // {
+        //      Name = request.Name,
+        //      CategoryId = request.CategoryId,
+        //      Price = request.Price,
+        //      Sku = request.Sku,
+        //      Stock = request.Stock  
+        // };
+
+        var product = request.Adapt<Product>();
 
 
         await uow.ProductRepository.AddAsync(product);
@@ -36,7 +39,7 @@ public class ProductService(IUnitOfWork uow) : IProductService
         var existedProduct = await uow.ProductRepository.GetById(id);
         if (existedProduct is null)
         {
-             return false;
+            return false;
         }
         uow.ProductRepository.Delete(existedProduct);
         await uow.SaveChangesAsync();
@@ -46,12 +49,12 @@ public class ProductService(IUnitOfWork uow) : IProductService
 
     public async Task<Product?> GetProductAsync(int id)
     {
-       return await uow.ProductRepository.GetById(id);
+        return await uow.ProductRepository.GetById(id);
     }
 
     public async Task<List<Product>> GetProductsAsync()
     {
-        
+
         return (await uow.ProductRepository.ListProductsAsync()).ToList();
     }
 
@@ -59,36 +62,46 @@ public class ProductService(IUnitOfWork uow) : IProductService
     {
 
         var products = await uow.ProductRepository.GetProductsByCategoryAsync(categoryId);
-        var response = products.Select(p=> new ProductDetailsResponse(Id: p.Id,
-                                                                            Name: p.Name,
-                                                                            Sku:p.Sku,
-                                                                            Price:p.Price,
-                                                                            Stock:p.Stock,
-                                                                            CategoryName:p.Category?.Name ?? ""));
+        // var response = products.Select(p=> new ProductDetailsResponse(Id: p.Id,
+        //                                                                     Name: p.Name,
+        //                                                                     Sku:p.Sku,
+        //                                                                     Price:p.Price,
+        //                                                                     Stock:p.Stock,
+        //                                                                     CategoryName:p.Category?.Name ?? ""));
 
-         return response.ToList();                                                                            
+
+
+        /*
+          Normal şartlar altında kaynak tipten hedef tipe sadece aynı isimdeki ve aynı tipteki özelliklerin değerleri
+          aktarılması yeterliyse ekstra konfigürasyona gerek yoktur. Adapt yeter.
+
+          Ama eğer özel bir yapılandırma ihtiyacı varsa o zaman yapılandırma nesnesi oluşturulur (IRegister).
+        */
+
+        var response = products.Adapt<IReadOnlyList<ProductDetailsResponse>>();
+        return response;
     }
 
     public async Task<Product?> UpdateAsync(Product product)
     {
-         var isExisting = await uow.ProductRepository.IsExistsAsync(product.Id);
-         if (!isExisting)
-         {
+        var isExisting = await uow.ProductRepository.IsExistsAsync(product.Id);
+        if (!isExisting)
+        {
             return null;
-         }
+        }
 
- //change tracking sayesinde bunu yapabiliyorsunuz:
+        //change tracking sayesinde bunu yapabiliyorsunuz:
         //  existedProduct.Name = product.Name;
         //  existedProduct.Price = product.Price;
         //  existedProduct.CategoryId = product.CategoryId;
         //  existedProduct.Sku = product.Sku;
         //  existedProduct.Stock = product.Stock;
- 
 
-        
-         uow.ProductRepository.Update(product);
-         await uow.SaveChangesAsync();
-         return product;
+
+
+        uow.ProductRepository.Update(product);
+        await uow.SaveChangesAsync();
+        return product;
 
 
 
