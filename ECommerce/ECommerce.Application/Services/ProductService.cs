@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics.Tracing;
 using ECommerce.Application.Requests;
+using ECommerce.Application.Responses;
 using ECommerce.Domain.Contracts;
 using ECommerce.Domain.Entities;
 
@@ -54,9 +55,18 @@ public class ProductService(IUnitOfWork uow) : IProductService
         return (await uow.ProductRepository.ListProductsAsync()).ToList();
     }
 
-    public async Task<IReadOnlyList<Product>> GetProductsWihCategoryAsync(int categoryId)
+    public async Task<IReadOnlyList<ProductDetailsResponse>> GetProductsWihCategoryAsync(int categoryId)
     {
-        return await uow.ProductRepository.GetProductsByCategoryAsync(categoryId);
+
+        var products = await uow.ProductRepository.GetProductsByCategoryAsync(categoryId);
+        var response = products.Select(p=> new ProductDetailsResponse(Id: p.Id,
+                                                                            Name: p.Name,
+                                                                            Sku:p.Sku,
+                                                                            Price:p.Price,
+                                                                            Stock:p.Stock,
+                                                                            CategoryName:p.Category?.Name ?? ""));
+
+         return response.ToList();                                                                            
     }
 
     public async Task<Product?> UpdateAsync(Product product)
