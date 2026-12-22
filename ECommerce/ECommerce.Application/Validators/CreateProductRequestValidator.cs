@@ -28,6 +28,7 @@ public class CreateProductRequestValidator : AbstractValidator<CreateProductRequ
 
         RuleFor(r=> r.Sku)
             .NotEmpty().WithMessage("Sku değeri boş olamaz")
+            .Matches("^[A-Z0-9-]{4,20}$").WithMessage("Sadece büyük harf, rakam ve - işareti olabilir")
             .MustAsync(async(sku, _) =>  (await uow.ProductRepository.ListProductsAsync(p=>p.Sku == sku)).Count == 0)
             .WithMessage(x=> $"Girdiğiniz {x.Sku} değeri başka bir ürün için kullanılıyor...");
 
