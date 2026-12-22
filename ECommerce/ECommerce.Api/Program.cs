@@ -37,6 +37,7 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 //Transient: Her nesneye ihtiyaç duyulduğunda yeni instance alsın.
 //Singleton: Bir kere instance alsın. Sürekli onu kullansın.,
 
+//Bir sınıfın bulunduğu dll'dek, tüm diğer Validatörler:
 builder.Services.AddValidatorsFromAssemblyContaining<CreateProductRequestValidator>();
 
 var connectionString = builder.Configuration.GetConnectionString("Default");

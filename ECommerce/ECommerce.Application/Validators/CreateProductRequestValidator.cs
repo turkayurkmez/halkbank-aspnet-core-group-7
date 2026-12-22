@@ -1,12 +1,13 @@
 using System;
 using ECommerce.Application.Requests;
+using ECommerce.Domain.Contracts;
 using FluentValidation;
 
 namespace ECommerce.Application.Validators;
 
 public class CreateProductRequestValidator : AbstractValidator<CreateProductRequest>
 {
-     public CreateProductRequestValidator()
+     public CreateProductRequestValidator(IUnitOfWork uow)
      {
         RuleFor(r=>r.Name)
                .NotEmpty().WithMessage("Ürün adı boş olamaz")
@@ -19,6 +20,18 @@ public class CreateProductRequestValidator : AbstractValidator<CreateProductRequ
         
         RuleFor(r=>r.Stock)
               .GreaterThanOrEqualTo(0).WithMessage("Stok negatif olamaz");
+
+
+        RuleFor(r=>r.CategoryId)
+            .MustAsync(async(id, _)=> await uow.CategoryRepository.IsExistsAsync(id) )
+            .WithMessage(x=>$"id'si  {x.CategoryId} olan kategori yok. ");
+
+        RuleFor(r=> r.Sku)
+            .NotEmpty().WithMessage("Sku değeri boş olamaz")
+            .MustAsync(async(sku, _) =>  (await uow.ProductRepository.ListProductsAsync(p=>p.Sku == sku)).Count == 0)
+            .WithMessage(x=> $"Girdiğiniz {x.Sku} değeri başka bir ürün için kullanılıyor...");
+
+
               
      }
 }

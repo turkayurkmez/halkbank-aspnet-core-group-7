@@ -34,7 +34,7 @@ namespace ECommerce.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> Create(CreateProductRequest request)
         {
-            //ßvar service = new ProductService();
+            //var service = new ProductService();
             var validationResult = await validator.ValidateAsync(request);
             if (!validationResult.IsValid)
             {
