@@ -55,14 +55,14 @@ namespace ECommerce.Api.Controllers
         }
 
         [HttpPut("{id:int}")]
-        public async Task<IActionResult> UpdateAsync(int id, Product product)
+        public async Task<IActionResult> UpdateAsync(int id, UpdateProductRequest request)
         {
-            if (id != product.Id)
+            if (id != request.Id)
             {
                 return BadRequest(new { error = "gönderilen id ile güncellenecek ürün id'si eşleşmiyor!" });
             }
 
-            var updatedProduct = await productService.UpdateAsync(product);
+            var updatedProduct = await productService.UpdateAsync(request);
             return Ok(updatedProduct);
         }
 

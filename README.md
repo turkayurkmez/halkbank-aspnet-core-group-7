@@ -9,7 +9,7 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | --- | --- |
 | `ECommerce/ECommerce.slnx` | Solution dosyası |
 | `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`) – controller'lar, middleware'ler, options |
-| `ECommerce/ECommerce.Application/` | Uygulama katmanı – servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`) |
+| `ECommerce/ECommerce.Application/` | Uygulama katmanı – servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), yanıt modelleri (`Responses/`), Mapster yapılandırmaları (`Mappings/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`) |
 | `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`, işaretleyici arayüz `IEntity`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`, `IUnitOfWork`) |
 | `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/Repository.cs` generic taban, `ProductRepository.cs`, `OrderRepository.cs`, `UnitOfWork.cs`) |
 | `dotnet-tools.json` | Repoya özel .NET araçları (`dotnet-ef`) |
@@ -236,3 +236,35 @@ SOLID prensipleri, gelecekte olası değişikliklerin minimum çabayla ve sistem
 - **`UnitOfWork.Dispose`:** `AppDbContext` DI container'ı tarafından yönetildiğinden `db.Dispose()` çağrısı gereksizdir; ayrıca `IUnitOfWork` `IDisposable` değildir. Nullable uyarıları da vardır (`private IProductRepository productRepository;` → `?`).
 - **Hata mesajı:** `CreateProductRequest` içindeki kaldırılan `[Required]` mesajında yazım hatası vardı (`zounludur`); validator mesajlarında bu tür hatalara dikkat edilmeli.
 - **Önceki notlar hâlâ geçerli:** `NotificationService` somut sınıf, `Search`'teki `StringComparison.OrdinalIgnoreCase` çevrilememe riski, `GetById`'nin `FindAsync` ile izlenen nesne döndürmesi, `GetProductsWihCategoryAsync` yazım hatası, `ecommerce.db` repoda takipli.
+
+### 2026-12-22
+
+**Konu: Veritabanına bakan doğrulama kuralları, yanıt DTO'ları ve Mapster ile nesne eşleme**
+
+- **FluentValidation – veritabanına bakan kurallar** (`CreateProductRequestValidator`):
+  - Validator artık constructor'dan `IUnitOfWork` alır; DI, validator'ın bağımlılıklarını da çözer.
+  - `CategoryId`: `MustAsync` + `CategoryRepository.IsExistsAsync` ile kategorinin varlığı kontrol edilir.
+  - `Sku`: boş olamaz, `^[A-Z0-9-]{4,20}$` biçimine uymalı ve başka bir üründe kullanılmıyor olmalı (benzersizlik).
+  - `MustAsync` içeren validator'lar `ValidateAsync` ile çalıştırılmalıdır (controller zaten böyle yapıyor).
+- **Yanıt DTO'ları** (`ECommerce.Application/Responses`): İstemciye entity yerine yalnızca ihtiyaç duyulan alanlar döndürülür.
+  - `ProductDetailsResponse(Id, Name, Sku, Price, Stock, CategoryName)`: `GET /api/products/getByCategory/{categoryId}` bunu döner.
+  - `ProductCommandResponse` (aynı alanlar, `ProductCreatedResponse.cs` dosyasında): `CreateAsync` ve `UpdateAsync` dönüş tipi.
+  - `UpdateProductRequest(Id, Name, Sku, Price, Stock, CategoryId)`: `UpdateAsync` artık `Product` yerine bunu alır.
+- **Mapster:** Elle yazılan alan atamaları yerine `Adapt<T>()` kullanılır (eski kod karşılaştırma için yorum satırında).
+  - Paketler: `Mapster` ve `Mapster.DependencyInjection` (10.0.16).
+  - Aynı ad ve uyumlu tipteki alanlar için yapılandırma gerekmez. `Category.Name → CategoryName` de adlandırma kuralıyla (flattening) kendiliğinden eşlenir.
+  - Özel kural gerektiğinde `IRegister` yazılır: `ProductMapping`, `Stock > 15` ise `"GREEN"`, değilse `"RED"` olacak şekilde `Product → ProductStockLevel` eşler.
+  - Bu kuralı devreye alan satırlar `Program.cs`'te şimdilik **yorum satırında**; `ProductStockLevel` de henüz hiçbir yerde kullanılmıyor.
+- **`IProductService` üzerine tartışma:** Şu anki yaklaşımda her yeni özellik aynı arayüze yeni bir metot ekliyor. Alternatif yaklaşım sonraki derste ele alınacak.
+
+#### Dikkat edilecek noktalar / sonraki adımlar
+
+- **Proje şu an derlenmiyor:** `ProductsController.UpdateAsync` hâlâ `Product` alıyor, servis ise `UpdateProductRequest` bekliyor (`CS1503`). Controller parametresi `UpdateProductRequest` yapılmalı.
+- Aşağıdaki iki davranış, bu parametre yalnızca geçici bir kopyada düzeltilerek gözlendi:
+  - `PUT` ile var olmayan bir ürün güncellenmek istendiğinde `204` döner; `404 NotFound()` olmalı.
+  - `PUT` yanıtında `categoryName` `null` gelir; `Category` navigation'ı yüklenmediği için. `CreateAsync` da `Category`'yi yüklemediğinden `POST` yanıtında da aynı durum beklenir.
+- **`PUT` doğrulaması hâlâ yok:** `UpdateProductRequest` için validator yazılmalı. SKU benzersizlik kuralı güncellenen ürünün kendisini hariç tutmalı.
+- **SKU mesajı:** Uzunluk (4–20) hatalı olduğunda da mesaj yalnızca izin verilen karakterleri söylüyor.
+- **Yorum ile kod uyumsuz:** `ProductStockLevel` yorumunda eşik 10, `ProductMapping`'de 15.
+- **Adlandırma:** `ProductCommandResponse`, `ProductCreatedResponse.cs` dosyasında; dosya adı sınıf adıyla aynı olmalı.
+- **Önceki günden:** `CategoryId` ve `Sku` doğrulama eksikleri `POST` için kapandı. Diğer notlar (`Cascade` silme, `GetById`/`DELETE` durum kodları) geçerliliğini koruyor. Düzeltme: bulunamayan üründe `GET /api/products/{id}` `200` + boş gövde değil, `PUT`'taki gibi `204` döner (`Ok(null)`); yine de `404` olmalı.
