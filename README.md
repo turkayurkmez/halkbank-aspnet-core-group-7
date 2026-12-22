@@ -259,10 +259,10 @@ SOLID prensipleri, gelecekte olası değişikliklerin minimum çabayla ve sistem
 
 #### Dikkat edilecek noktalar / sonraki adımlar
 
-- **Proje şu an derlenmiyor:** `ProductsController.UpdateAsync` hâlâ `Product` alıyor, servis ise `UpdateProductRequest` bekliyor (`CS1503`). Controller parametresi `UpdateProductRequest` yapılmalı.
-- Aşağıdaki iki davranış, bu parametre yalnızca geçici bir kopyada düzeltilerek gözlendi:
+- **Derleme hatası giderildi:** `ProductsController.UpdateAsync` artık `Product` yerine `UpdateProductRequest` alıyor; servis imzasıyla uyumsuzluktan doğan `CS1503` hatası kapandı.
+- Güncel kodda gözlenen davranışlar:
   - `PUT` ile var olmayan bir ürün güncellenmek istendiğinde `204` döner; `404 NotFound()` olmalı.
-  - `PUT` yanıtında `categoryName` `null` gelir; `Category` navigation'ı yüklenmediği için. `CreateAsync` da `Category`'yi yüklemediğinden `POST` yanıtında da aynı durum beklenir.
+  - `PUT` yanıtında `categoryName` `null` gelir; `Category` navigation'ı yüklenmediği için. `CreateAsync` da `Category`'yi yüklemediğinden `POST` yanıtında (`201`) da aynı durum görülür.
 - **`PUT` doğrulaması hâlâ yok:** `UpdateProductRequest` için validator yazılmalı. SKU benzersizlik kuralı güncellenen ürünün kendisini hariç tutmalı.
 - **SKU mesajı:** Uzunluk (4–20) hatalı olduğunda da mesaj yalnızca izin verilen karakterleri söylüyor.
 - **Yorum ile kod uyumsuz:** `ProductStockLevel` yorumunda eşik 10, `ProductMapping`'de 15.
