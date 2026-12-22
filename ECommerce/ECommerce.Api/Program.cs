@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using ECommerce.Api;
 using ECommerce.Api.Middlewares;
 using ECommerce.Api.Options;
+using ECommerce.Application.Mappings;
 using ECommerce.Application.Notifications;
 using ECommerce.Application.Services;
 using ECommerce.Application.Validators;
@@ -10,6 +11,7 @@ using ECommerce.Domain.Contracts;
 using ECommerce.Infrastructure.Data;
 using ECommerce.Infrastructure.Repositories;
 using FluentValidation;
+using Mapster;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -39,6 +41,15 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 //Bir sınıfın bulunduğu dll'dek, tüm diğer Validatörler:
 builder.Services.AddValidatorsFromAssemblyContaining<CreateProductRequestValidator>();
+
+// Eğer özel mapping yapılandırmalarınız varsa aşağıdaki ayarlar ile bu yapılandırma sınıflarını 
+// eklemeniz gerekiyor:
+
+// TypeAdapterConfig.GlobalSettings.Default.RequireDestinationMemberSource(true);
+// TypeAdapterConfig.GlobalSettings.Scan(typeof(ProductMapping).Assembly);
+// builder.Services.AddMapster();
+// TypeAdapterConfig.GlobalSettings.Compile();
+
 
 var connectionString = builder.Configuration.GetConnectionString("Default");
 builder.Services.AddDbContext<AppDbContext>(option=> option.UseSqlite(connectionString));
