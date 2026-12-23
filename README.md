@@ -9,7 +9,7 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | --- | --- |
 | `ECommerce/ECommerce.slnx` | Solution dosyası |
 | `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`) – controller'lar, middleware'ler, options |
-| `ECommerce/ECommerce.Application/` | Uygulama katmanı – servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), yanıt modelleri (`Responses/`), Mapster yapılandırmaları (`Mappings/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`) |
+| `ECommerce/ECommerce.Application/` | Uygulama katmanı – özellik dilimleri (`Features/Products/Commands`, `Features/Products/Queries`), MediatR pipeline davranışları (`Behaviors/`), servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), yanıt modelleri (`Responses/`), Mapster yapılandırmaları (`Mappings/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`) |
 | `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`, işaretleyici arayüz `IEntity`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`, `IUnitOfWork`) |
 | `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/Repository.cs` generic taban, `ProductRepository.cs`, `OrderRepository.cs`, `UnitOfWork.cs`) |
 | `dotnet-tools.json` | Repoya özel .NET araçları (`dotnet-ef`) |
@@ -268,3 +268,68 @@ SOLID prensipleri, gelecekte olası değişikliklerin minimum çabayla ve sistem
 - **Yorum ile kod uyumsuz:** `ProductStockLevel` yorumunda eşik 10, `ProductMapping`'de 15.
 - **Adlandırma:** `ProductCommandResponse`, `ProductCreatedResponse.cs` dosyasında; dosya adı sınıf adıyla aynı olmalı.
 - **Önceki günden:** `CategoryId` ve `Sku` doğrulama eksikleri `POST` için kapandı. Diğer notlar (`Cascade` silme, `GetById`/`DELETE` durum kodları) geçerliliğini koruyor. Düzeltme: bulunamayan üründe `GET /api/products/{id}` `200` + boş gövde değil, `PUT`'taki gibi `204` döner (`Ok(null)`); yine de `404` olmalı.
+
+### 2026-12-23
+
+**Konu: Vertical Slice yaklaşımı → CQRS, Mediator ve Pipeline Behavior desenleri → MediatR; ayrıca sayfalama**
+
+Anlatım sırası: **önce paradigma, sonra paradigmanın getirdiği desenler, en son bu desenleri kolaylaştıran kütüphaneler.**
+
+#### 1. Paradigma: Vertical Slice
+
+12-22'de açılan `IProductService` tartışmasının devamı:
+
+| | Yeni bir özellik demek... | Sonucu |
+| --- | --- | --- |
+| **Önceki yaklaşım** (yatay katman / servis) | `IProductService`'e yeni bir metot | Arayüz ve sınıf sürekli büyür, her özellikte mevcut kod değişir (SRP ve OCP zorlanır). |
+| **Vertical Slice** | Yeni bir sınıf kombinasyonu (istek + handler + yanıt) | Her özellik kendi diliminde yaşar; servis arayüzünü büyütmeden eklenir (controller'a endpoint, gerekirse repository'ye sorgu eklenir). |
+
+Dilimler `ECommerce.Application/Features/<Alan>/...` altında toplanır:
+
+```
+Features/Products/
+├── Commands/CreateProductCommand/   CreateProductCommandHandler
+└── Queries/
+    ├── GetProduct/                  GetProductByIdRequest (+ ProductResponse), GetProductByIdHandler
+    └── GetProductList/              GetProductListRequest (+ PagedResult<T>), GetProductListQueryHandler
+```
+
+#### 2. Paradigmanın getirdiği desenler
+
+- **CQRS (Command Query Responsibility Segregation):** Veriyi değiştiren işlemler (**Command**) ile veriyi okuyan işlemler (**Query**) ayrı sınıflara ayrılır. Burada ayrım yalnızca kod düzeyindedir; veritabanı ve `IUnitOfWork` ortaktır.
+- **Request / Handler:** Her kullanım senaryosunun bir istek nesnesi (`record`) ve onu işleyen tek bir handler'ı vardır. İlk adımda `CreateProductCommandHandler` elle yazılmış bir `Handle` metoduyla doğrudan kullanıldı.
+- **Mediator:** Controller handler'ları tek tek tanımaz; isteği aracıya gönderir, aracı doğru handler'ı bulur. Böylece her yeni dilim için controller'a yeni bir bağımlılık eklenmez.
+- **Pipeline Behavior:** Doğrulama gibi her isteği ilgilendiren işler (cross-cutting concern) handler'dan önce çalışan ortak bir halkaya alınır. Middleware pipeline'ının uygulama katmanındaki karşılığıdır.
+
+```
+Controller → mediator.Send(request) → ValidationBehavior → Handler → IUnitOfWork → DB
+                                              └─ hata varsa ValidationException → ExceptionHandlingMiddleware → 400
+```
+
+#### 3. Desenleri kolaylaştıran kütüphaneler
+
+- **MediatR** (15.0.0, `Application` projesi):
+  - `IRequest<TResponse>`: istek modeli, dönüş tipini de belirtir (`CreateProductRequest : IRequest<ProductCommandResponse>`).
+  - `IRequestHandler<TRequest, TResponse>`: isteği işleyen sınıf.
+  - `IMediator.Send`: controller'ın kullandığı tek giriş noktası.
+  - `IPipelineBehavior<TRequest, TResponse>`: `next()` çağrılmadan önce ve sonra araya girmeyi sağlar.
+  - Kayıt (`Program.cs`): `AddMediatR` içinde `RegisterServicesFromAssemblyContaining<CreateProductCommandHandler>()` ve `AddOpenBehavior(typeof(ValidationBehavior<,>))`.
+  - Lisans: MediatR 13 ve sonrası ikili (ticari / açık kaynak) lisanslıdır; kurumsal projede kullanmadan önce koşullar kontrol edilmeli.
+- **FluentValidation:** `ValidationBehavior`, isteğe ait tüm `IValidator<TRequest>`'leri alıp sırayla çalıştırır. Controller'daki elle doğrulama kodu kaldırıldı (yorum satırında duruyor).
+- **Mapster:** Handler'larda entity ↔ istek/yanıt dönüşümü `Adapt<T>()` ile yapılır.
+- **Hata yanıtı:** `ExceptionHandlingMiddleware`, `ValidationException`'ı ayrıca yakalar; hataları alan adına göre gruplayıp `Results.ValidationProblem` (`400`) döner.
+
+#### Sayfalama (Pagination)
+
+- Yeni endpoint: `GET /api/products/paginate?page=1&pageSize=5`.
+- `page` en az 1, `pageSize` 1–100 aralığına çekilir (`Math.Max`, `Math.Clamp`); istemci tüm tabloyu tek seferde isteyemez.
+- `IProductRepository.ListPagedAsync`: toplam kayıt sayısını (`CountAsync`) ve istenen sayfayı (`OrderBy(Id)` → `Skip` → `Take`) döner. Sıralama olmadan `Skip`/`Take` sonucu tutarlı olmaz. İstenen sayfa toplamın dışındaysa ikinci sorgu çalıştırılmaz.
+- Yanıt `PagedResult<T>(Items, Page, PageSize, TotalCount)` biçimindedir.
+
+#### Dikkat edilecek noktalar / sonraki adımlar
+
+- **Bulunamayan ürün `500` döner:** `GetProductByIdHandler` `ArgumentException` fırlatır, middleware bunu genel hata sayar. Özel bir `NotFoundException` yazılıp `404`'e eşlenmeli (12-22'deki `204` davranışının yerini aldı).
+- **Geçiş henüz kısmi:** `POST`, `GET {id}` ve `paginate` MediatR kullanır; `GET /api/products`, `getByCategory`, `PUT` ve `DELETE` hâlâ `IProductService` üzerinden çalışır. Bu yüzden `PUT` hâlâ doğrulanmaz. Servisteki `CreateAsync` ve `GetProductAsync` artık controller'dan çağrılmıyor.
+- **Dilimler tam bağımsız değil:** `CreateProductRequest` (`Requests/`) ve validator'ı (`Validators/`) dilimin dışında; liste sorgusu `ProductResponse`'u `GetProduct` diliminden alıyor.
+- **Gereksiz join:** `ListPagedAsync` `Include(p => p.Category)` yapıyor, ancak `ProductResponse` kategori bilgisini kullanmıyor.
+- **İsimlendirme:** `GetProductByIdHandler` / `GetProductListQueryHandler` ve `...Request` adları tutarlı hâle getirilebilir (`...Query`, `...Command`).
