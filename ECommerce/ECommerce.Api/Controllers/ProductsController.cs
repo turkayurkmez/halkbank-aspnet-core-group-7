@@ -1,4 +1,6 @@
 using ECommerce.Application.Features.Products.Commands.CreateProductCommand;
+using ECommerce.Application.Features.Products.Queries.GetProduct;
+using ECommerce.Application.Features.Products.Queries.GetProductList;
 using ECommerce.Application.Requests;
 using ECommerce.Application.Services;
 using ECommerce.Domain.Entities;
@@ -26,11 +28,17 @@ namespace ECommerce.Api.Controllers
             return Ok(products);
         }
 
+        [HttpGet("paginate")]
+        public async Task<IActionResult> GetAll(int page=1, int pageSize = 5) => 
+              Ok(await mediator.Send(new GetProductListRequest(page,pageSize)));
+
         [HttpGet("{id}")]
         public async Task<IActionResult> Get(int id)
         {
-            Product product = await productService.GetProductAsync(id);
-            return Ok(product);
+            var request = new GetProductByIdRequest(Id: id);
+            //Product product = await productService.GetProductAsync(id);
+            var response = await mediator.Send(request);
+            return Ok(response);
         }
 
         [HttpPost]

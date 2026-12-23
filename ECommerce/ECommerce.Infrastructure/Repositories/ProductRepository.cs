@@ -23,11 +23,31 @@ public class ProductRepository(AppDbContext db) : Repository<Product>(db), IProd
         //    int value = category.Products.Count;
     }
 
+    public async Task<(IReadOnlyList<Product> products, int TotalCount)> ListPagedAsync(int page, int pageSize)
+    {
+        var total = await Set.CountAsync();
+
+        var skip = (long)(page - 1) * pageSize;
+        if (skip >= total)
+        {
+            return ([], total);
+        }
+
+        var items = await Set.AsNoTracking()
+                             .Include(p => p.Category)
+                             .OrderBy(p => p.Id)
+                             .Skip((int)skip)
+                             .Take(pageSize)
+                             .ToListAsync();
+
+        return (items, total);
+
+    }
 
     public async Task<IReadOnlyList<Product>> Search(string name)
     {
         return await ListProductsAsync(p => p.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
     }
 
-
+  
 }
