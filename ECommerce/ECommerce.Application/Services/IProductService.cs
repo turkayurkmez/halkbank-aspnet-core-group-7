@@ -6,7 +6,10 @@ namespace ECommerce.Application.Services;
 
 //Şu an kullanılan paradigma formülü:
 //Her yeni feature = bu interface'e bir fonksiyon....
-//Yeni paradigma..... yarına :)
+//Yeni paradigma:
+
+//Her yeni feature = yeni bir sınıf kombinasyonu.
+             //Vertical Slice   
 public interface IProductService
 {
     Task<List<Product>> GetProductsAsync();

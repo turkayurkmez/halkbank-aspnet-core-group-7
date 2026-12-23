@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using ECommerce.Api;
 using ECommerce.Api.Middlewares;
 using ECommerce.Api.Options;
+using ECommerce.Application.Features.Products.Commands.CreateProductCommand;
 using ECommerce.Application.Mappings;
 using ECommerce.Application.Notifications;
 using ECommerce.Application.Services;
@@ -35,6 +36,9 @@ builder.Services.AddSingleton<INotificationChannel, WhatsAppChannel>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<IProductService, ProductService>(); 
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<CreateProductCommandHandler>();
+
+
 //Scoped: her http isteğinde yeni instance alsın. Ama o istek boyunca aynı instance'ı kullansın
 //Transient: Her nesneye ihtiyaç duyulduğunda yeni instance alsın.
 //Singleton: Bir kere instance alsın. Sürekli onu kullansın.,

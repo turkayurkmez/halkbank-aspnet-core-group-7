@@ -1,3 +1,4 @@
+using ECommerce.Application.Features.Products.Commands.CreateProductCommand;
 using ECommerce.Application.Requests;
 using ECommerce.Application.Services;
 using ECommerce.Domain.Entities;
@@ -11,7 +12,8 @@ namespace ECommerce.Api.Controllers
     [ApiController]
     public class ProductsController(NotificationService notificationService,
                                     IProductService productService,
-                                    IValidator<CreateProductRequest> validator
+                                    IValidator<CreateProductRequest> validator,
+                                    CreateProductCommandHandler createProductCommandHandler
                                     ) : ControllerBase
     {
         //Bu sınıfın sorumluluğu nedir?
@@ -42,8 +44,10 @@ namespace ECommerce.Api.Controllers
 
                 return BadRequest(result);
             }
-
-            var createdProduct = await productService.CreateAsync(request);
+            //eski paradigma:
+            //var createdProduct = await productService.CreateAsync(request);
+            //yeni paradigma:
+            var createdProduct = await createProductCommandHandler.Handle(request);
             await notificationService.SendNotification("satici@eshop.com", "yeni ürün eklendi...");
             return CreatedAtAction(nameof(Get), new { id = createdProduct.Id }, createdProduct);
         }
