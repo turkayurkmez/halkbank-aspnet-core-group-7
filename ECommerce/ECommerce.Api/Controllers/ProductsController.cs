@@ -12,8 +12,7 @@ namespace ECommerce.Api.Controllers
     [Route("api/[controller]")]
     [ApiController]
     public class ProductsController(NotificationService notificationService,
-                                    IProductService productService,
-                                    IValidator<CreateProductRequest> validator,
+                                    IProductService productService,                                   
                                     IMediator mediator
                                     ) : ControllerBase
     {
@@ -38,13 +37,14 @@ namespace ECommerce.Api.Controllers
         public async Task<IActionResult> Create(CreateProductRequest request)
         {
             //var service = new ProductService();
-            var validationResult = await validator.ValidateAsync(request);
-            if (!validationResult.IsValid)
-            {
-                var result = validationResult.Errors.Select(e => new { e.PropertyName, e.ErrorMessage });
+            //yazmak zorunda değiliz. Handler'ın handle metodu çalışmadan önce denetlenecek.
+            // var validationResult = await validator.ValidateAsync(request);
+            // if (!validationResult.IsValid)
+            // {
+            //     var result = validationResult.Errors.Select(e => new { e.PropertyName, e.ErrorMessage });
 
-                return BadRequest(result);
-            }
+            //     return BadRequest(result);
+            // }
             //eski paradigma:
             //var createdProduct = await productService.CreateAsync(request);
             //yeni paradigma:

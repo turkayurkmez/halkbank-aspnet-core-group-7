@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using ECommerce.Api;
 using ECommerce.Api.Middlewares;
 using ECommerce.Api.Options;
+using ECommerce.Application.Behaviors;
 using ECommerce.Application.Features.Products.Commands.CreateProductCommand;
 using ECommerce.Application.Mappings;
 using ECommerce.Application.Notifications;
@@ -41,6 +42,7 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddMediatR(config =>
 {
    config.RegisterServicesFromAssemblyContaining<CreateProductCommandHandler>(); 
+   config.AddOpenBehavior(typeof(ValidationBehavior<,>));
 });
 
 //Scoped: her http isteğinde yeni instance alsın. Ama o istek boyunca aynı instance'ı kullansın

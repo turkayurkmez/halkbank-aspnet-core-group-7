@@ -1,4 +1,5 @@
 using System;
+using FluentValidation;
 
 namespace ECommerce.Api.Middlewares;
 
@@ -19,6 +20,13 @@ public class ExceptionHandlingMiddleware
         {
             //sonraki pipeline'da olması muhtemel tüm exception'ları yakala:
             await _next(context);
+        }
+        catch (ValidationException ex)
+        {
+           var errors = ex.Errors.GroupBy(e=>e.PropertyName)
+                                 .ToDictionary(g=>g.Key, g=> g.Select(e=>e.ErrorMessage).ToArray());
+
+           await Results.ValidationProblem(errors).ExecuteAsync(context);
         }
         catch (Exception ex)
         {
