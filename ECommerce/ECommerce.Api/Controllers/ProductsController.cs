@@ -3,6 +3,7 @@ using ECommerce.Application.Requests;
 using ECommerce.Application.Services;
 using ECommerce.Domain.Entities;
 using FluentValidation;
+using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,7 +14,7 @@ namespace ECommerce.Api.Controllers
     public class ProductsController(NotificationService notificationService,
                                     IProductService productService,
                                     IValidator<CreateProductRequest> validator,
-                                    CreateProductCommandHandler createProductCommandHandler
+                                    IMediator mediator
                                     ) : ControllerBase
     {
         //Bu sınıfın sorumluluğu nedir?
@@ -47,7 +48,9 @@ namespace ECommerce.Api.Controllers
             //eski paradigma:
             //var createdProduct = await productService.CreateAsync(request);
             //yeni paradigma:
-            var createdProduct = await createProductCommandHandler.Handle(request);
+            //var createdProduct = await createProductCommandHandler.Handle(request);
+            //mediator pattern'i ile:
+            var createdProduct = await mediator.Send(request);
             await notificationService.SendNotification("satici@eshop.com", "yeni ürün eklendi...");
             return CreatedAtAction(nameof(Get), new { id = createdProduct.Id }, createdProduct);
         }

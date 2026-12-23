@@ -36,8 +36,12 @@ builder.Services.AddSingleton<INotificationChannel, WhatsAppChannel>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<IProductService, ProductService>(); 
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-builder.Services.AddScoped<CreateProductCommandHandler>();
+//builder.Services.AddScoped<CreateProductCommandHandler>();
 
+builder.Services.AddMediatR(config =>
+{
+   config.RegisterServicesFromAssemblyContaining<CreateProductCommandHandler>(); 
+});
 
 //Scoped: her http isteğinde yeni instance alsın. Ama o istek boyunca aynı instance'ı kullansın
 //Transient: Her nesneye ihtiyaç duyulduğunda yeni instance alsın.
