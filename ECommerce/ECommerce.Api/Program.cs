@@ -14,6 +14,7 @@ using ECommerce.Infrastructure.Data;
 using ECommerce.Infrastructure.Repositories;
 using FluentValidation;
 using Mapster;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -24,7 +25,19 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddControllers() 
                 .AddJsonOptions(options => options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles);
+
+
+//REST API: 
+//REpresentational (Temsili)  State Transfer
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+                .AddCookie();
+
+
 //IoC: Injection Container: Instance'i alınan nesneleri saklayan bir dictionary türü.
+
+
+
+
 builder.Services.AddScoped<DemoScopedService>();
 
 //git appsettings dosyasından ShopSettings section'unu oku ve ShopSettingsOption instance'ına dönüştür.

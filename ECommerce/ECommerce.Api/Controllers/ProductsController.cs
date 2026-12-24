@@ -6,6 +6,7 @@ using ECommerce.Application.Services;
 using ECommerce.Domain.Entities;
 using FluentValidation;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -41,6 +42,7 @@ namespace ECommerce.Api.Controllers
             return Ok(response);
         }
 
+        [Authorize] //Anonim (authenticate olmamış) kullanıcılar giremez:
         [HttpPost]
         public async Task<IActionResult> Create(CreateProductRequest request)
         {
