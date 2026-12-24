@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using ECommerce.Api;
 using ECommerce.Api.Middlewares;
 using ECommerce.Api.Options;
+using ECommerce.Application.Auth;
 using ECommerce.Application.Behaviors;
 using ECommerce.Application.Features.Products.Commands.CreateProductCommand;
 using ECommerce.Application.Mappings;
@@ -15,6 +16,7 @@ using ECommerce.Infrastructure.Repositories;
 using FluentValidation;
 using Mapster;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -29,8 +31,11 @@ builder.Services.AddControllers()
 
 //REST API: 
 //REpresentational (Temsili)  State Transfer
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-                .AddCookie();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                .AddJwtBearer();
+
+builder.Services.AddScoped<IJwtService,JwtService>();
+builder.Services.AddSingleton<InMemoryUserService>();                
 
 
 //IoC: Injection Container: Instance'i alınan nesneleri saklayan bir dictionary türü.
