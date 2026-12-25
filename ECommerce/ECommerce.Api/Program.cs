@@ -20,6 +20,7 @@ using FluentValidation;
 using Mapster;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
@@ -77,7 +78,7 @@ builder.Services.AddAuthorization(option =>
 
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddSingleton<InMemoryUserService>();
-builder.Services.AddSingleton<MinimumAgeHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, MinimumAgeHandler>();
 
 
 //IoC: Injection Container: Instance'i alınan nesneleri saklayan bir dictionary türü.
