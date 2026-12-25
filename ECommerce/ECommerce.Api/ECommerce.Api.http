@@ -3,13 +3,36 @@
 GET {{ECommerce.Api_HostAddress}}/api/products
 Accept: application/json
 
-###
-POST {{ECommerce.Api_HostAddress}}/api/products
+### Admin login
+# @name adminLogin
+POST {{ECommerce.Api_HostAddress}}/api/auth/login
 Content-Type: application/json
 
 {
-    "Name":"Mac book m6",
-    "Sku":"BIL-003",
+    "Email": "admin@local.shop",
+    "Password": "Pass!123"
+}
+
+### Token alarak ürün ekle
+# @name loginForProduct
+POST {{ECommerce.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+    "Email": "admin@local.shop",
+    "Password": "Pass!123"
+}
+
+###
+@token = {{loginForProduct.response.body.$.token}}
+
+POST {{ECommerce.Api_HostAddress}}/api/products
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "Name":"Mac book m5",
+    "Sku":"BIL-008",
     "Price":200000,   
     "Stock":100,
     "CategoryId":2

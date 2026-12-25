@@ -1,3 +1,4 @@
+using ECommerce.Application.Auth;
 using ECommerce.Application.Features.Products.Commands.CreateProductCommand;
 using ECommerce.Application.Features.Products.Queries.GetProduct;
 using ECommerce.Application.Features.Products.Queries.GetProductList;
@@ -42,7 +43,7 @@ namespace ECommerce.Api.Controllers
             return Ok(response);
         }
 
-        [Authorize] //Anonim (authenticate olmamış) kullanıcılar giremez:
+        [Authorize(Roles = AppRoles.Admin)] //Anonim (authenticate olmamış) kullanıcılar giremez:
         [HttpPost]
         public async Task<IActionResult> Create(CreateProductRequest request)
         {

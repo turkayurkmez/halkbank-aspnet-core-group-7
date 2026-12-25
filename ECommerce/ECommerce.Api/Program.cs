@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json.Serialization;
 using ECommerce.Api;
 using ECommerce.Api.Middlewares;
@@ -18,6 +19,7 @@ using Mapster;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,17 +27,34 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 //builder nesnesinin amacı, request, response vs gibi bileşenleri konfigüre edip bir httpcontext nesnesi oluşturmak.
 
-builder.Services.AddControllers() 
+builder.Services.AddControllers()
                 .AddJsonOptions(options => options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles);
 
 
 //REST API: 
 //REpresentational (Temsili)  State Transfer
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-                .AddJwtBearer();
+                .AddJwtBearer(options =>
+                {
+                    options.MapInboundClaims = false;
+                    options.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidIssuer = JwtService.Issuer,
+                        ValidateAudience = true,
+                        ValidAudience = JwtService.Audience,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtService.SigningKey)),
+                        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                        NameClaimType = "name",
+                        RoleClaimType = "role"
+                    };
 
-builder.Services.AddScoped<IJwtService,JwtService>();
-builder.Services.AddSingleton<InMemoryUserService>();                
+                });
+
+builder.Services.AddScoped<IJwtService, JwtService>();
+builder.Services.AddSingleton<InMemoryUserService>();
 
 
 //IoC: Injection Container: Instance'i alınan nesneleri saklayan bir dictionary türü.
@@ -53,14 +72,14 @@ builder.Services.AddSingleton<INotificationChannel, SMSChannel>();
 builder.Services.AddSingleton<INotificationChannel, WhatsAppChannel>();
 
 builder.Services.AddScoped<NotificationService>();
-builder.Services.AddScoped<IProductService, ProductService>(); 
+builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 //builder.Services.AddScoped<CreateProductCommandHandler>();
 
 builder.Services.AddMediatR(config =>
 {
-   config.RegisterServicesFromAssemblyContaining<CreateProductCommandHandler>(); 
-   config.AddOpenBehavior(typeof(ValidationBehavior<,>));
+    config.RegisterServicesFromAssemblyContaining<CreateProductCommandHandler>();
+    config.AddOpenBehavior(typeof(ValidationBehavior<,>));
 });
 
 //Scoped: her http isteğinde yeni instance alsın. Ama o istek boyunca aynı instance'ı kullansın
@@ -80,7 +99,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<CreateProductRequestValidat
 
 
 var connectionString = builder.Configuration.GetConnectionString("Default");
-builder.Services.AddDbContext<AppDbContext>(option=> option.UseSqlite(connectionString));
+builder.Services.AddDbContext<AppDbContext>(option => option.UseSqlite(connectionString));
 
 var app = builder.Build();
 
@@ -97,7 +116,7 @@ if (app.Environment.IsDevelopment())
     await DbSeeder.SeedAsync(db);
 }
 
-app.Logger.LogInformation("Aktif para birimi: {curr} ",app.Configuration["ShopSettings:Currency"] );
+app.Logger.LogInformation("Aktif para birimi: {curr} ", app.Configuration["ShopSettings:Currency"]);
 
 //kimlik doğrulama
 //hata yakalama
@@ -118,6 +137,9 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<LoggingMiddleware>();
 //timing middleware
 app.UseMiddleware<RequestTimingMiddleware>();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/ping", () => Results.Ok(new { message = "Uygulama çalışıyor...Burası 3. nokta " }));
 
