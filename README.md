@@ -9,7 +9,7 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | --- | --- |
 | `ECommerce/ECommerce.slnx` | Solution dosyası |
 | `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`) – controller'lar, middleware'ler, options |
-| `ECommerce/ECommerce.Application/` | Uygulama katmanı – özellik dilimleri (`Features/Products/Commands`, `Features/Products/Queries`), MediatR pipeline davranışları (`Behaviors/`), servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), yanıt modelleri (`Responses/`), Mapster yapılandırmaları (`Mappings/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`) |
+| `ECommerce/ECommerce.Application/` | Uygulama katmanı – özellik dilimleri (`Features/Products/Commands`, `Features/Products/Queries`, `Features/Auth`), kimlik doğrulama yardımcıları (`Auth/`), MediatR pipeline davranışları (`Behaviors/`), servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), yanıt modelleri (`Responses/`), Mapster yapılandırmaları (`Mappings/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`) |
 | `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`, işaretleyici arayüz `IEntity`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`, `IUnitOfWork`) |
 | `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/Repository.cs` generic taban, `ProductRepository.cs`, `OrderRepository.cs`, `UnitOfWork.cs`) |
 | `dotnet-tools.json` | Repoya özel .NET araçları (`dotnet-ef`) |
@@ -333,3 +333,29 @@ Controller → mediator.Send(request) → ValidationBehavior → Handler → IUn
 - **Dilimler tam bağımsız değil:** `CreateProductRequest` (`Requests/`) ve validator'ı (`Validators/`) dilimin dışında; liste sorgusu `ProductResponse`'u `GetProduct` diliminden alıyor.
 - **Gereksiz join:** `ListPagedAsync` `Include(p => p.Category)` yapıyor, ancak `ProductResponse` kategori bilgisini kullanmıyor.
 - **İsimlendirme:** `GetProductByIdHandler` / `GetProductListQueryHandler` ve `...Request` adları tutarlı hâle getirilebilir (`...Query`, `...Command`).
+
+### 2026-12-24
+
+**Konu: Kimlik doğrulama – `[Authorize]`, cookie'den JWT'ye geçiş, token üretimi**
+
+- **Kimlik doğrulama şeması:** İlk adımda `AddAuthentication(...).AddCookie()` ile cookie tabanlı başlandı, ardından REST API'ye uygun olan **JWT Bearer**'a geçildi (`AddJwtBearer()`). İstemci token'ı her istekte `Authorization: Bearer <token>` başlığıyla gönderir; sunucu oturum durumu tutmaz.
+- **`[Authorize]`:** `POST /api/products` artık anonim kullanıcılara kapalı. Diğer endpoint'ler açık.
+- **JWT yapısı** (`Auth/IJwtService.cs`, `JwtService`):
+  - `SecurityTokenDescriptor` + `JsonWebTokenHandler` ile `HmacSha256` imzalı token üretilir; ömrü 15 dakikadır.
+  - `Issuer`, `Audience` ve imza anahtarı tanımlanır.
+  - Claim'ler: `sub`, `email`, `name`, `birthdate`, `role`. Token imzalıdır ama şifreli değildir; içine gizli bilgi konmamalı.
+- **Kullanıcılar:** `AppUser` record'u, `AppRoles` (`Admin`, `Customer`) ve bellekte çalışan `InMemoryUserService` (`Singleton`, üç örnek kullanıcı). Uygulama yeniden başlayınca eklenen kullanıcılar kaybolur.
+- **Giriş dilimi** (`Features/Auth/Login`): `LoginRequest` → `LoginRequestHandler` → `AuthResponse(Token, Expires)`. Endpoint: `POST /api/auth`.
+- **Kayıt dilimi** (`Features/Auth/Register`): `RegisterRequest` ve handler'ı yazıldı, yeni kullanıcıya `Customer` rolü verilir.
+
+#### Dikkat edilecek noktalar / sonraki adımlar
+
+Aşağıdaki `401`, `500` ve `404` durumları çalışan uygulamada gözlendi.
+
+- **Geçerli token da reddediliyor:** `POST /api/products`, girişten alınan token ile de `401` döner (`The signature key was not found`). `AddJwtBearer()`'a `TokenValidationParameters` verilmemiş; `JwtService`'teki `Issuer`, `Audience` ve `SigningKey` doğrulama tarafında da tanımlanmalı. Bu yapılana kadar ürün eklenemez.
+- **Hatalı şifre `500` döner:** `LoginRequestHandler` `ArgumentException` fırlatıyor; `401` olmalı.
+- **Kayıt endpoint'i yok:** `AuthController`'da yalnızca giriş var; `POST /api/auth/register` `404` döner.
+- **`PUT` ve `DELETE` korumasız:** `[Authorize]` yalnızca `POST`'ta.
+- **İmza anahtarı kodda:** Koddaki yorumda da belirtildiği gibi user-secrets veya ortam değişkenine taşınmalı.
+- **Düz metin şifre:** Örnek amaçlı; gerçek projede şifreler hash'lenmeli (ör. ASP.NET Core Identity).
+- **`AddUser`:** Aynı e-posta ile tekrar kayıt engellenmiyor; `Singleton` içindeki `List<T>` eşzamanlı isteklerde güvenli değil.
