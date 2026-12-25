@@ -8,7 +8,7 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | Yol | Açıklama |
 | --- | --- |
 | `ECommerce/ECommerce.slnx` | Solution dosyası |
-| `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`) – controller'lar, middleware'ler, options |
+| `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`) – controller'lar, middleware'ler, options, yetkilendirme (`Authorization/`), OpenAPI dönüştürücüleri (`OpenApi/`) |
 | `ECommerce/ECommerce.Application/` | Uygulama katmanı – özellik dilimleri (`Features/Products/Commands`, `Features/Products/Queries`, `Features/Auth`), kimlik doğrulama yardımcıları (`Auth/`), MediatR pipeline davranışları (`Behaviors/`), servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), yanıt modelleri (`Responses/`), Mapster yapılandırmaları (`Mappings/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`) |
 | `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`, işaretleyici arayüz `IEntity`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`, `IUnitOfWork`) |
 | `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/Repository.cs` generic taban, `ProductRepository.cs`, `OrderRepository.cs`, `UnitOfWork.cs`) |
@@ -359,3 +359,48 @@ Aşağıdaki `401`, `500` ve `404` durumları çalışan uygulamada gözlendi.
 - **İmza anahtarı kodda:** Koddaki yorumda da belirtildiği gibi user-secrets veya ortam değişkenine taşınmalı.
 - **Düz metin şifre:** Örnek amaçlı; gerçek projede şifreler hash'lenmeli (ör. ASP.NET Core Identity).
 - **`AddUser`:** Aynı e-posta ile tekrar kayıt engellenmiyor; `Singleton` içindeki `List<T>` eşzamanlı isteklerde güvenli değil.
+
+### 2026-12-25
+
+**Konu: JWT doğrulama, rol ve policy tabanlı yetkilendirme, özel requirement/handler, OpenAPI'de Bearer desteği**
+
+#### Kimlik doğrulamanın tamamlanması
+
+- **`TokenValidationParameters`:** `AddJwtBearer` içinde `Issuer`, `Audience`, ömür ve imza anahtarı doğrulaması `JwtService`'teki değerlerle tanımlandı; yalnızca `HmacSha256` kabul edilir. 12-24'teki "geçerli token da `401` alıyor" sorunu kapandı.
+- **Claim adları:** `MapInboundClaims = false` ile claim adları token'daki gibi kalır (`sub`, `role`, `birthdate`); `NameClaimType = "name"` ve `RoleClaimType = "role"` bu yüzden ayrıca belirtilir.
+- **Pipeline:** `UseAuthentication()` (sen kimsin?) → `UseAuthorization()` (bunu yapabilir misin?) sırasıyla eklendi.
+- **Endpoint'ler:** Giriş `POST /api/auth` yerine `POST /api/auth/login` oldu; `POST /api/auth/register` eklendi (`201` + token).
+
+#### Yetkilendirme
+
+| Yöntem | Örnek | Ne zaman |
+| --- | --- | --- |
+| Yalnızca giriş şartı | `[Authorize]` | Kim olduğu yeter. Controller'a yazılırsa tüm endpoint'leri kapatır, `[AllowAnonymous]` istisna açar. |
+| Rol tabanlı | `[Authorize(Roles = AppRoles.Admin)]` | `POST /api/products` artık yalnızca `Admin`'e açık. |
+| Policy tabanlı | `[Authorize(Policy = "MinAge18")]` | Rolle anlatılamayan kurallar. `POST /api/orders` (yeni `OrdersController`). |
+
+- **Policy tanımı** (`AddAuthorization`): `MinAge18` = giriş yapmış olmak + `birthdate` claim'i + `MiniumumAgeRequirement(18)`.
+- **Requirement ve Handler** (`Authorization/MinimumAgeHandler.cs`):
+  - *Requirement* kuralın verisini taşır (`IAuthorizationRequirement`, burada en küçük yaş).
+  - *Handler* kuralı işletir (`AuthorizationHandler<T>`): `birthdate`'ten yaşı hesaplar, uygunsa `context.Succeed(requirement)` çağırır.
+  - **Kayıt:** `AddSingleton<IAuthorizationHandler, MinimumAgeHandler>()`. Yalnızca `AddSingleton<MinimumAgeHandler>()` yazılırsa handler hiç çağrılmaz, uygulama hata vermeden açılır ve herkes `403` alır (derste yaşanıp düzeltildi).
+- **`401` ve `403` farkı:** `401` = kimlik yok ya da geçersiz; `403` = kimlik var ama yetki yok.
+
+#### OpenAPI / Scalar
+
+- `BearerSecuritySchemeTransformer` (document transformer): dokümana `Bearer` (JWT) güvenlik şemasını ekler.
+- `AuthorizeOperationTransformer` (operation transformer): yalnızca `[Authorize]` olan ve `[AllowAnonymous]` olmayan işlemleri bu şemayla işaretler.
+- `AddPreferredSecuritySchemes` ile Scalar arayüzünde Bearer önceden seçili gelir; token girilerek korumalı endpoint'ler denenebilir.
+- `ECommerce.Api.http`: giriş isteğine `# @name` verilip dönen token `{{token}}` değişkeniyle ürün ekleme isteğinde kullanılır.
+
+#### Dikkat edilecek noktalar / sonraki adımlar
+
+Aşağıdaki `500`, `201` ve `204` durumları çalışan uygulamada gözlendi.
+
+- **`PUT` ve `DELETE` hâlâ korumasız:** Anonim `DELETE /api/products/{id}` ürünü siler (`204`).
+- **Kayıtta doğrulama yok:** Boş e-posta/şifre ve gelecekteki doğum tarihi kabul edilir (`201`); aynı e-posta ile ikinci kez kayıt olunabilir. `RegisterRequest` için validator yazılmalı.
+- **Doğum tarihi beyana dayalı:** `MinAge18`, kullanıcının kayıtta kendi yazdığı tarihe güvenir.
+- **Hatalı şifre hâlâ `500` döner:** `401` olmalı.
+- **`Editor` policy'si:** Kullanılmıyor; art arda `RequireRole` çağrıları **VE** anlamına gelir (hem `Admin` hem `Editor`). **VEYA** için `RequireRole("Admin", "Editor")` yazılmalı.
+- **Yazım hatası:** `MiniumumAgeRequirement` → `MinimumAgeRequirement`.
+- **Önceki notlar hâlâ geçerli:** İmza anahtarı kodda, şifreler düz metin, `InMemoryUserService` içindeki `List<T>` eşzamanlı isteklerde güvenli değil.
