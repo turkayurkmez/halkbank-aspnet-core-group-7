@@ -15,6 +15,7 @@ namespace ECommerce.Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    //[Authorize]: Controller'da kullanıldığında tüm endpoint'leri yasaklar.
     public class ProductsController(NotificationService notificationService,
                                     IProductService productService,                                   
                                     IMediator mediator
@@ -22,7 +23,10 @@ namespace ECommerce.Api.Controllers
     {
         //Bu sınıfın sorumluluğu nedir?
         //Gelen http isteklerini (GET, POST, PUT, DELETE vs) yakalayıp, Response döndürmek.
+        
+        //[AllowAnonymous]: Tüm controller yasaksa, anonim kullanıcılara izin verdiğiniz bu attr kullanırsınız.  
         [HttpGet]
+
         public async Task<IActionResult> Get()
         {
 

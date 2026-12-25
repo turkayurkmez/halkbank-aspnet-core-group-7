@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using ECommerce.Api;
 using ECommerce.Api.Middlewares;
+using ECommerce.Api.OpenApi;
 using ECommerce.Api.Options;
 using ECommerce.Application.Auth;
 using ECommerce.Application.Behaviors;
@@ -24,7 +25,11 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddOperationTransformer<AuthorizeOperationTransformer>();
+});
 //builder nesnesinin amacı, request, response vs gibi bileşenleri konfigüre edip bir httpcontext nesnesi oluşturmak.
 
 builder.Services.AddControllers()
@@ -109,7 +114,7 @@ if (app.Environment.IsDevelopment())
 {
 
     app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapScalarApiReference(opt=>opt.AddPreferredSecuritySchemes(JwtBearerDefaults.AuthenticationScheme));
 
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
