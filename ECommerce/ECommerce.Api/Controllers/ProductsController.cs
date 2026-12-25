@@ -71,6 +71,7 @@ namespace ECommerce.Api.Controllers
         }
 
         [HttpGet("getByCategory/{categoryId:int}")]
+        
         public async Task<IActionResult> GetByCategory(int categoryId)
         {
             return Ok(await productService.GetProductsWihCategoryAsync(categoryId));

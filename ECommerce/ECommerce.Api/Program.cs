@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Serialization;
 using ECommerce.Api;
+using ECommerce.Api.Authorization;
 using ECommerce.Api.Middlewares;
 using ECommerce.Api.OpenApi;
 using ECommerce.Api.Options;
@@ -58,8 +59,25 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
                 });
 
+builder.Services.AddAuthorization(option =>
+{
+    //örnek:
+     option.AddPolicy("Editor", builder =>
+     {
+         builder.RequireAuthenticatedUser().RequireRole("Admin").RequireRole("Editor");
+     } );
+
+     option.AddPolicy("MinAge18", builder =>
+     {
+         builder.RequireAuthenticatedUser()
+                .RequireClaim("birthdate")
+                .AddRequirements(new MiniumumAgeRequirement(18));
+     });
+});
+
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddSingleton<InMemoryUserService>();
+builder.Services.AddSingleton<MinimumAgeHandler>();
 
 
 //IoC: Injection Container: Instance'i alınan nesneleri saklayan bir dictionary türü.
