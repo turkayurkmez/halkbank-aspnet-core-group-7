@@ -24,8 +24,20 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
+using Serilog;
+using Serilog.Context;
+
+
+
+Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger();
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context,services,configuration)=> 
+configuration.ReadFrom.Configuration(context.Configuration)
+             .ReadFrom.Services(services)
+             .Enrich.FromLogContext()
+            );
 
 builder.Services.AddOpenApi(options =>
 {
@@ -157,13 +169,34 @@ app.Logger.LogInformation("Aktif para birimi: {curr} ", app.Configuration["ShopS
 //     app.Logger.LogInformation("5. Response oluştu: {Method} {Path} -> {StatusCode} döndürdü",
 //                             context.Request.Method, context.Request.Path, context.Response.StatusCode);
 // });
-app.UseMiddleware<ExceptionHandlingMiddleware>();
-app.UseMiddleware<LoggingMiddleware>();
+
+//app.UseMiddleware<LoggingMiddleware>();
+app.UseSerilogRequestLogging(options =>
+{
+   options.EnrichDiagnosticContext = (diagContext, httpContext) =>
+   {
+       diagContext.Set("UserId", httpContext.User.FindFirst("sub")?.Value) ;
+   } ;
+});
+
+
+
+
+
 //timing middleware
 app.UseMiddleware<RequestTimingMiddleware>();
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.Use(async (context, next) =>
+{
+    using (LogContext.PushProperty("UserId",context.User.FindFirst("sub")?.Value))
+    {
+        await next();
+    }     
+});
 
 app.MapGet("/ping", () => Results.Ok(new { message = "Uygulama çalışıyor...Burası 3. nokta " }));
 

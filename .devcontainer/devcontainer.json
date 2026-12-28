@@ -1,16 +1,9 @@
 {
   "name": "Halkbank ASP.NET Core - Grup 7 (.NET 10)",
-  "image": "mcr.microsoft.com/devcontainers/dotnet:2-10.0",
-
-  // NuGet paket önbelleği: container yeniden oluşturulsa da paketler tekrar indirilmez.
-  "mounts": [
-    "source=halkbank-group7-nuget,target=/home/vscode/.nuget,type=volume"
-  ],
-
-  "containerEnv": {
-    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
-    "DOTNET_NOLOGO": "1"
-  },
+  // app (.NET SDK) + seq servisleri docker-compose.yml içinde tanımlı.
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/halkbank-aspnet-core-group-7",
 
   // Named volume root sahipliğinde oluşabilir; vscode kullanıcısına devret.
   "postCreateCommand": "sudo chown -R vscode:vscode /home/vscode/.nuget",
