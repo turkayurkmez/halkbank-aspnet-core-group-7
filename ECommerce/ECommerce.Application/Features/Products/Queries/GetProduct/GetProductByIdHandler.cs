@@ -1,4 +1,5 @@
 using System;
+using ECommerce.Application.Exceptions;
 using ECommerce.Domain.Contracts;
 using Mapster;
 using MediatR;
@@ -12,7 +13,7 @@ public class GetProductByIdHandler(IUnitOfWork uow) : IRequestHandler<GetProduct
         var product = await uow.ProductRepository.GetById(request.Id);
         if (product is null)
         {
-            throw new ArgumentException($"{request.Id} id'li ürün bulunamadı"); 
+            throw new EntityNotFoundException($"id'si {request.Id} olan ürün bulunamadı"); 
         }
         return product.Adapt<ProductResponse>();
 
