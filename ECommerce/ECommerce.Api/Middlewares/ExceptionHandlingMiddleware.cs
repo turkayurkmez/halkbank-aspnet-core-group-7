@@ -63,7 +63,7 @@ public class ExceptionHandlingMiddleware
                                                    instance: instance,
                                                    errors: errors,
                                                    extensions: extensions,
-                                                   statusCode: StatusCodes.Status404NotFound);
+                                                   statusCode: StatusCodes.Status400BadRequest);
 
                 break;
             case EntityNotFoundException:

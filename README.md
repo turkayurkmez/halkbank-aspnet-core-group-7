@@ -419,7 +419,7 @@ Aşağıdaki `500`, `201` ve `204` durumları çalışan uygulamada gözlendi.
 
   | Exception | Yanıt | Log |
   | --- | --- | --- |
-  | `ValidationException` | `404` + `ValidationProblem` (alan bazlı hatalar, `traceId`, `instance`) | `Error` |
+  | `ValidationException` | `400` + `ValidationProblem` (alan bazlı hatalar, `traceId`, `instance`) | `Error` |
   | `EntityNotFoundException` | `404` + `{ "message": "..." }` | `Warning` |
   | diğerleri | `500` + `ProblemDetails` (`traceId`, `instance`) | `Error` (stack trace ile) |
 
@@ -447,7 +447,6 @@ Aşağıdaki `500`, `201` ve `204` durumları çalışan uygulamada gözlendi.
 
 #### Dikkat edilecek noktalar / sonraki adımlar
 
-- **Doğrulama hatası `404` dönüyor:** `ValidationException` dalındaki `Status404NotFound`, `Status400BadRequest` olmalı; istemci geçersiz veriyi "kayıt bulunamadı" sanır.
 - **Yanıt biçimi tutarsız:** `EntityNotFoundException` dalı hâlâ `{ "message": "..." }` döner; o da `Results.Problem` ile ProblemDetails biçimine getirilebilir.
 - **Hata logunda `UserId` yok:** Exception yakalandığında `LogContext` bloğundan çıkılmış olur; `ExceptionHandlingMiddleware`'in yazdığı satırlar `UserId` taşımaz.
 - **Console şablonu:** `outputTemplate` yalnızca mesajı gösterir; `UserId` gibi property'ler Seq'te görülür.
