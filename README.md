@@ -8,10 +8,11 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | Yol | Açıklama |
 | --- | --- |
 | `ECommerce/ECommerce.slnx` | Solution dosyası |
-| `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`) – controller'lar, middleware'ler, options, yetkilendirme (`Authorization/`), OpenAPI dönüştürücüleri (`OpenApi/`) |
-| `ECommerce/ECommerce.Application/` | Uygulama katmanı – özellik dilimleri (`Features/Products/Commands`, `Features/Products/Queries`, `Features/Auth`), kimlik doğrulama yardımcıları (`Auth/`), MediatR pipeline davranışları (`Behaviors/`), servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), yanıt modelleri (`Responses/`), Mapster yapılandırmaları (`Mappings/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`) |
+| `ECommerce/ECommerce.Api/` | ASP.NET Core Web API projesi (.NET 10, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`, `Serilog.AspNetCore`, `Serilog.Sinks.Seq`) – controller'lar, middleware'ler, options, yetkilendirme (`Authorization/`), OpenAPI dönüştürücüleri (`OpenApi/`) |
+| `ECommerce/ECommerce.Application/` | Uygulama katmanı – özellik dilimleri (`Features/Products/Commands`, `Features/Products/Queries`, `Features/Auth`), kimlik doğrulama yardımcıları (`Auth/`), MediatR pipeline davranışları (`Behaviors/`), servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), yanıt modelleri (`Responses/`), Mapster yapılandırmaları (`Mappings/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`), özel exception'lar (`Exceptions/`) |
 | `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`, işaretleyici arayüz `IEntity`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`, `IUnitOfWork`) |
 | `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/Repository.cs` generic taban, `ProductRepository.cs`, `OrderRepository.cs`, `UnitOfWork.cs`) |
+| `.devcontainer/` | Dev Container tanımı: .NET 10 SDK (`app`) ve log sunucusu Seq (`seq`) – `docker-compose.yml` |
 | `dotnet-tools.json` | Repoya özel .NET araçları (`dotnet-ef`) |
 | `Demo.Solid/SolidDemo/` | SOLID prensiplerini anlatan konsol demosu (`SRP.cs`, `OCP.cs`, `LSP.cs`, `ISP.cs`) |
 | `Demo.LifeTime.MVC/` | DI yaşam sürelerini (Singleton / Scoped / Transient) gösteren ASP.NET Core MVC demosu |
@@ -19,6 +20,8 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 Katman bağımlılıkları: `Api → Application → Domain` ve `Api → Infrastructure → Domain`. Repository arayüzleri `Domain`'de olduğundan `Application` (servisler) ve `Infrastructure` (uygulamalar) birbirini tanımadan aynı sözleşmeye bağlanır.
 
 ## Çalıştırma
+
+Projeyi VS Code'da **Dev Containers: Reopen in Container** ile açınca .NET SDK ve Seq birlikte ayağa kalkar. Seq arayüzü host'ta `http://localhost:5342` adresindedir (parolasız; yalnızca yerel eğitim kullanımı için). Aşağıdaki komutlar container içinde çalıştırılır.
 
 ```bash
 dotnet run --project ECommerce/ECommerce.Api
@@ -404,3 +407,49 @@ Aşağıdaki `500`, `201` ve `204` durumları çalışan uygulamada gözlendi.
 - **`Editor` policy'si:** Kullanılmıyor; art arda `RequireRole` çağrıları **VE** anlamına gelir (hem `Admin` hem `Editor`). **VEYA** için `RequireRole("Admin", "Editor")` yazılmalı.
 - **Yazım hatası:** `MiniumumAgeRequirement` → `MinimumAgeRequirement`.
 - **Önceki notlar hâlâ geçerli:** İmza anahtarı kodda, şifreler düz metin, `InMemoryUserService` içindeki `List<T>` eşzamanlı isteklerde güvenli değil.
+
+### 2026-12-28
+
+**Konu: Özel exception ile global hata yönetimi, ProblemDetails, Serilog ile yapılandırılmış loglama ve Seq**
+
+#### Hata yönetimi
+
+- **Özel exception – `EntityNotFoundException`** (`Application/Exceptions`): `GetProductByIdHandler` artık `ArgumentException` yerine bunu fırlatır.
+- **`ExceptionHandlingMiddleware`:** Ayrı `catch` blokları tek bir `catch (Exception)` bloğuna indirildi; yanıt artık `WriteProblemAsync` içinde exception türüne göre `switch` ile üretiliyor:
+
+  | Exception | Yanıt | Log |
+  | --- | --- | --- |
+  | `ValidationException` | `404` + `ValidationProblem` (alan bazlı hatalar, `traceId`, `instance`) | `Error` |
+  | `EntityNotFoundException` | `404` + `{ "message": "..." }` | `Warning` |
+  | diğerleri | `500` + `ProblemDetails` (`traceId`, `instance`) | `Error` (stack trace ile) |
+
+  - **ProblemDetails:** Hata yanıtları için standart biçimdir (`Results.Problem` / `Results.ValidationProblem`).
+  - Exception'ın adı ve mesajı (`detail`) yalnızca Development ortamında döner (`IWebHostEnvironment`).
+  - Response başlamışsa (`HasStarted`) exception yeniden fırlatılır.
+  - Böylece 12-23'te not edilen "bulunamayan ürün `500` döner" sorunu `GET /api/products/{id}` için kapandı.
+
+#### Serilog
+
+- **Yapılandırılmış (structured) loglama:** Mesaj şablonundaki `{Method}`, `{Path}` gibi alanlar düz metne gömülmez, ayrı property olarak saklanır; Seq'te bu alanlara göre arama ve filtreleme yapılır.
+- **Bootstrap logger:** `CreateBootstrapLogger()` ile host kurulmadan önceki loglar da yazılır; `builder.Host.UseSerilog(...)` ardından yapılandırmayı `appsettings.json`'dan okur.
+- **`appsettings.json`:** `Logging` bölümü yerine `Serilog` bölümü geldi.
+  - Seviye: varsayılan `Information`; `Microsoft` ve `System` için `Warning`.
+  - **Sink'ler** (logun yazıldığı hedefler): `Console`, `File` (`logs/ecommerce-.log`, günlük dosya, son 7 dosya) ve `Seq` (`http://localhost:5341`, container içi adres).
+  - Her log kaydına `Application = ECommerce.Api` property'si eklenir.
+- **İstek logu:** Elle yazılan `LoggingMiddleware` devre dışı bırakıldı; yerine `UseSerilogRequestLogging()` her istek için tek satır (metot, path, status code, süre) yazar. `EnrichDiagnosticContext` ile bu satıra `UserId` eklenir.
+- **`LogContext`:** `using (LogContext.PushProperty("UserId", ...))` bloğu içinde yazılan tüm loglar `UserId` taşır (`Enrich.FromLogContext()` gerekir). Kullanıcı bilgisinin dolu olması için bu middleware `UseAuthentication` / `UseAuthorization`'dan **sonra** gelmelidir.
+- Güncel pipeline: `SerilogRequestLogging → RequestTiming → ExceptionHandling → Authentication → Authorization → UserId (LogContext) → endpoint`.
+
+#### Seq ve Dev Container
+
+- Seq, logları toplayıp arayan ve filtreleyen bir log sunucusudur.
+- Tek image'lı Dev Container, `docker-compose` yapısına geçirildi: `app` ve `seq` servisleri aynı ağı paylaşır (`network_mode: service:app`), bu yüzden uygulama Seq'e `localhost:5341` ile ulaşır. Arayüz host'ta `http://localhost:5342` adresindedir.
+
+#### Dikkat edilecek noktalar / sonraki adımlar
+
+- **Doğrulama hatası `404` dönüyor:** `ValidationException` dalındaki `Status404NotFound`, `Status400BadRequest` olmalı; istemci geçersiz veriyi "kayıt bulunamadı" sanır.
+- **Yanıt biçimi tutarsız:** `EntityNotFoundException` dalı hâlâ `{ "message": "..." }` döner; o da `Results.Problem` ile ProblemDetails biçimine getirilebilir.
+- **Hata logunda `UserId` yok:** Exception yakalandığında `LogContext` bloğundan çıkılmış olur; `ExceptionHandlingMiddleware`'in yazdığı satırlar `UserId` taşımaz.
+- **Console şablonu:** `outputTemplate` yalnızca mesajı gösterir; `UserId` gibi property'ler Seq'te görülür.
+- **Kapanış ve başlangıç hataları:** `app.Run()` `try/catch/finally` içine alınmadığı için başlangıç hataları `Log.Fatal` ile yazılmıyor ve `Log.CloseAndFlush()` çağrılmıyor.
+- **Hatalı şifre hâlâ `500` döner:** `401` olmalı.

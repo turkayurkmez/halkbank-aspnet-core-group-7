@@ -24,34 +24,17 @@ public class ExceptionHandlingMiddleware
         {
             //sonraki pipeline'da olması muhtemel tüm exception'ları yakala:
             await _next(context);
-        }
-        catch (ValidationException ex)
-        {
-            var errors = ex.Errors.GroupBy(e => e.PropertyName)
-                                  .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
-
-            //log'a yazılabilir
-
-            await Results.ValidationProblem(errors).ExecuteAsync(context);
-        }
-        catch (EntityNotFoundException ex)
-        {
-            _logger.LogWarning("{Method} {Path}: {message}", context.Request.Method, context.Request.Path, ex.Message);
-            await Results.NotFound(new { message = ex.Message }).ExecuteAsync(context);
-
-        }
+        }      
         catch (Exception ex)
-        {
-            _logger.LogError(ex, "İşlenmeyen (ve beklenmeyen) bir hata meydana geldi: {Method}, {Path}",
-                context.Request.Method, context.Request.Path);
+        {           
 
             if (context.Response.HasStarted)
             {
                 throw;
             }
 
-            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-            await context.Response.WriteAsJsonAsync(new { error = "Beklenmeyen bir hata meydana geldi" });
+            await WriteProblemAsync(context,ex);
+            
 
         }
     }
