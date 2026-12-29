@@ -27,4 +27,21 @@ public class OrderTests
 
     }
 
+
+    [Fact]
+    public void Adet_10_Altindaysa_Indirim_Uygulanmaz()
+    {
+          //Arrange: Hazırlık
+        var order = new Order
+        {
+             OrderItems = [new OrderItem{ ProductId =1, Quantity = 8, Price = 100}]
+        };
+
+        //Act: Eylem
+        var total = order.CalculateTotal();
+
+        //Assert: Beklenti:
+        total.Should().Be(800m);
+    }
+
 }
