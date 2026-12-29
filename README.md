@@ -12,6 +12,7 @@ Her gün commit'lenen dosyalar incelenerek aşağıdaki günlük bölümlerine i
 | `ECommerce/ECommerce.Application/` | Uygulama katmanı – özellik dilimleri (`Features/Products/Commands`, `Features/Products/Queries`, `Features/Auth`), kimlik doğrulama yardımcıları (`Auth/`), MediatR pipeline davranışları (`Behaviors/`), servisler (`IProductService`, `ProductService`, `NotificationService`), istek modelleri (`Requests/`), yanıt modelleri (`Responses/`), Mapster yapılandırmaları (`Mappings/`), FluentValidation doğrulayıcıları (`Validators/`), bildirim kanalları (`Notifications/`), özel exception'lar (`Exceptions/`) |
 | `ECommerce/ECommerce.Domain/` | Domain katmanı – entity'ler (`Product`, `Category`, `Customer`, `Order`, `OrderItem`, işaretleyici arayüz `IEntity`), repository sözleşmeleri (`Contracts/`: `IRepository<T>`, `IProductRepository`, `IUnitOfWork`) |
 | `ECommerce/ECommerce.Infrastructure/` | Altyapı katmanı – EF Core + SQLite (`Data/AppDbContext.cs`, `Data/DbSeeder.cs`, `Migrations/`), repository uygulamaları (`Repositories/Repository.cs` generic taban, `ProductRepository.cs`, `OrderRepository.cs`, `UnitOfWork.cs`) |
+| `ECommerce/ECommerce.Tests/` | Test projesi (xUnit, Moq, FluentAssertions) – unit testler (`Domain/`, `Application/`) ve integration testleri (`IntegrationTests/`) |
 | `.devcontainer/` | Dev Container tanımı: .NET 10 SDK (`app`) ve log sunucusu Seq (`seq`) – `docker-compose.yml` |
 | `dotnet-tools.json` | Repoya özel .NET araçları (`dotnet-ef`) |
 | `Demo.Solid/SolidDemo/` | SOLID prensiplerini anlatan konsol demosu (`SRP.cs`, `OCP.cs`, `LSP.cs`, `ISP.cs`) |
@@ -26,6 +27,7 @@ Projeyi VS Code'da **Dev Containers: Reopen in Container** ile açınca .NET SDK
 ```bash
 dotnet run --project ECommerce/ECommerce.Api
 dotnet run --project Demo.Solid/SolidDemo
+dotnet test ECommerce/ECommerce.Tests
 ```
 
 Veritabanı (EF Core) komutları, repo kök dizininde:
@@ -452,3 +454,38 @@ Aşağıdaki `500`, `201` ve `204` durumları çalışan uygulamada gözlendi.
 - **Console şablonu:** `outputTemplate` yalnızca mesajı gösterir; `UserId` gibi property'ler Seq'te görülür.
 - **Kapanış ve başlangıç hataları:** `app.Run()` `try/catch/finally` içine alınmadığı için başlangıç hataları `Log.Fatal` ile yazılmıyor ve `Log.CloseAndFlush()` çağrılmıyor.
 - **Hatalı şifre hâlâ `500` döner:** `401` olmalı.
+
+### 2026-12-29
+
+**Konu: Test yazımı – xUnit ile unit test, Red-Green-Refactor, Moq ile sahte bağımlılıklar ve `WebApplicationFactory` ile integration test**
+
+#### Unit test
+
+- **Test projesi:** `ECommerce.Tests` oluşturulup solution'a eklendi (`xunit`, `FluentAssertions`, `Moq`).
+- **AAA kalıbı:** Her test *Arrange* (hazırlık) → *Act* (eylem) → *Assert* (beklenti) adımlarından oluşur.
+- **İsimlendirme:** Test adı koşulu ve beklenen sonucu söyler (ör. `Adet_10_Altindaysa_Indirim_Uygulanmaz`).
+- **Red-Green-Refactor:** Önce başarısız olan test yazılır, sonra onu geçirecek kod, ardından kod iyileştirilir.
+- **İş kuralı – toplu alım indirimi** (`Order.CalculateTotal`): Siparişteki **toplam adet** 10 ve üzeriyse %5 indirim uygulanır; adetler farklı ürünlerden de toplanabilir. `OrderTests` üç senaryoyu doğrular (10 adet, 8 adet, iki üründen 8 + 2).
+- **Moq ile izolasyon:** Test edilen sınıf (SUT) gerçek veritabanı yerine sahte `IUnitOfWork` ve repository'lerle çalıştırılır. `Setup(...)` sahte nesnenin ne döneceğini belirler. Constructor'dan arayüz almak (DIP) bunu mümkün kılar.
+- **Exception testi:** `ProductService.GetProductAsync` bulunamayan üründe artık `EntityNotFoundException` fırlatır; test `ThrowAsync<EntityNotFoundException>().WithMessage("*26*")` ile doğrular. Servisin bu metodu şu an API'den çağrılmıyor (`GET /api/products/{id}` MediatR handler'ını kullanır).
+- **Handler testi:** `CreateProductCommandHandler`'a kategori varlık kontrolü eklendi ve dönüş tipi test edildi.
+
+#### Integration test
+
+- **`WebApplicationFactory<Program>`** (`ECommerceApiFactory`): API bellekte ayağa kaldırılır, testler gerçek HTTP isteği gönderir. Routing, middleware, yetkilendirme, doğrulama ve serileştirme birlikte sınanır.
+- **Test ortamı:** SQLite yerine EF Core InMemory kullanılır, ortam adı `Testing` olduğundan `DbSeeder` çalışmaz, log sink'leri kapatılır. InMemory, unique index ve foreign key kısıtlarını **uygulamaz**.
+- **Temiz başlangıç:** Her test kendi veritabanı ve sunucu örneğiyle çalışır (`IntegrationTestBase`); test verisi `TestData` sabitlerindedir.
+- **Kapsam:** `ping`, auth, products, orders ve shop endpoint'leri; `401` / `403` ve 18 yaş sınırı dahil.
+- **Mevcut davranışı sabitleme:** Testler beklenen değil **şu anki** davranışı doğrular; hatalı görünenler kodda `ŞÜPHELİ` yorumuyla işaretlendi. Davranış düzeltildiğinde ilgili test de güncellenmeli.
+
+Kısa tasarım notu: `docs/superpowers/specs/2026-12-29-integration-tests-design.md`. Ders sonunda 45 testin tamamı geçiyor.
+
+#### Dikkat edilecek noktalar / sonraki adımlar
+
+- **Kategori kontrolü çalışmıyor:** `CreateProductCommandHandler` içinde `uow.CategoryRepository.GetById(...)` `await` edilmemiş; dönen `Task` hiçbir zaman `null` olmadığı için exception fırlatılmaz. Handler testi kategoriyi `null` döndürecek şekilde kurduğu hâlde başarılı sonuç beklediğinden hatayı yakalamaz. (API üzerinden geçersiz kategori yine de validator tarafından `400` ile reddedilir.)
+- **`POST /api/products` korumasız:** `[Authorize(Roles = AppRoles.Admin)]` yorum satırında; anonim kullanıcı ürün ekleyebiliyor. Yeniden açıldığında ilgili integration testi de güncellenmeli.
+- **Testlerin işaretlediği davranışlar:** Hatalı giriş `500` (beklenen `401`), aynı e-posta ile ikinci kayıt `201`, var olmayan ürünü `PUT` `204` ve `DELETE` `400` (beklenen `404`), `PUT` geçersiz fiyat/stok kabul ediyor.
+- **İndirim sabitleri:** `10` adet ve `0.05` oranı metodun içinde; isimli sabite ya da ayara taşınabilir.
+- **Paket güvenlik uyarısı:** Derleme, `System.Text.Json` 11.0.0 için yüksek önem dereceli güvenlik açığı uyarısı (`NU1903`) veriyor; sürüm kontrol edilmeli.
+- **Lisans:** FluentAssertions 8 ve sonrası ticari kullanımda ücretlidir; kurumsal projede kullanmadan önce koşullar kontrol edilmeli.
+- **Boş test:** Şablondan kalan `UnitTest1.cs` silinebilir.
