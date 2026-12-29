@@ -15,7 +15,12 @@ public class Order : IEntity
 
      public decimal CalculateTotal()
      {
-          return 950m;
+          var totalQuantity = OrderItems.Sum(p=>p.Quantity);
+          var total = OrderItems.Sum(p=>p.Quantity * p.Price);
+          var discount = 0.05m;
+
+
+          return totalQuantity >= 10 ? total * (1-discount) : total;          
      }
 
     
