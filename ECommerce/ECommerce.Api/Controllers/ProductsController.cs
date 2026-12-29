@@ -47,7 +47,7 @@ namespace ECommerce.Api.Controllers
             return Ok(response);
         }
 
-        [Authorize(Roles = AppRoles.Admin)] //Anonim (authenticate olmamış) kullanıcılar giremez:
+        //[Authorize(Roles = AppRoles.Admin)] //Anonim (authenticate olmamış) kullanıcılar giremez:
         [HttpPost]
         public async Task<IActionResult> Create(CreateProductRequest request)
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.Tracing;
+using ECommerce.Application.Exceptions;
 using ECommerce.Application.Requests;
 using ECommerce.Application.Responses;
 using ECommerce.Domain.Contracts;
@@ -49,7 +50,12 @@ public class ProductService(IUnitOfWork uow) : IProductService
 
     public async Task<Product?> GetProductAsync(int id)
     {
-        return await uow.ProductRepository.GetById(id);
+        var product = await  uow.ProductRepository.GetById(id);
+        if (product is null)
+        {
+            throw new EntityNotFoundException($"{id} id'li ürün bulunamadı");
+        }
+        return product;
     }
 
     public async Task<List<Product>> GetProductsAsync()
